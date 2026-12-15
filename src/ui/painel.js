@@ -838,7 +838,11 @@ async function gerarMinuta() {
     observado: String(p.observacao || '').slice(0, 600), acaoReferencia: PRAT[p.id].acaoSugerida
   }));
   try {
-    const { data, error } = await st.supa.functions.invoke('bright-handler', { body: { praticas, prazos: PRAZOS, custos: CUSTOS } });
+    // Manda o token de quem está logado: sem ele, a função recebe só a chave pública e não reconhece a equipe.
+    const { data: sess } = await st.supa.auth.getSession();
+    const token = sess?.session?.access_token;
+    if (!token) throw new Error('faça login de novo no painel');
+    const { data, error } = await st.supa.functions.invoke('bright-handler', { body: { praticas, prazos: PRAZOS, custos: CUSTOS }, headers: { Authorization: `Bearer ${token}` } });
     if (error) {
       let det = ''; try { det = (await error.context?.json?.())?.erro || ''; } catch { /* sem corpo */ }
       throw new Error(det || error.message);
