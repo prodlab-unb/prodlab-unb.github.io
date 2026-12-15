@@ -41,6 +41,20 @@ const DOT_CLASSE = Object.fromEntries(CLASSES.map((c) => [c.rot, c.dot]));
 const EVID = [['OBS', 'Vi com meus olhos'], ['ENT', 'O entrevistado contou'], ['DOC', 'Vi um documento ou registro'], ['SIS', 'Vi no sistema ou no computador']];
 const IMPACTO = [[1, 'Baixo'], [2, 'Médio'], [3, 'Alto']];
 const PRAZOS = CFG.horizontes.map((h) => h.id);
+// Nomes das práticas em linguagem simples, só para o PDF que vai ao dono.
+const NOME_SIMPLES = {
+  'A1.1': 'Saber quem é o seu cliente e o que diferencia o restaurante', 'A1.2': 'Ter metas para o restaurante', 'A1.3': 'Deixar claro quem decide e quem cuida de cada tarefa',
+  'A2.1': 'Cardápio que combina com o cliente e com a cozinha', 'A2.2': 'Receita e porção definidas para cada prato', 'A2.3': 'Usar custo e lucro para decidir o cardápio',
+  'A3.1': 'Planejar as compras e escolher bem os fornecedores', 'A3.2': 'Conferir e guardar direito a mercadoria que chega', 'A3.3': 'Controlar estoque, validade e perdas',
+  'A4.1': 'Planejar a produção do dia', 'A4.2': 'Pratos sempre iguais', 'A4.3': 'Higiene e segurança dos alimentos',
+  'A5.1': 'Informações do restaurante certas em todos os canais', 'A5.2': 'Controlar reservas, filas e lotação', 'A5.3': 'Pedidos chegando claros na cozinha',
+  'A6.1': 'Um jeito padrão de receber e atender o cliente', 'A6.2': 'Saber resolver reclamações e pedidos especiais', 'A6.3': 'Pagamento, despedida e entrega organizados',
+  'A7.1': 'Equipe no tamanho certo e treinada', 'A7.2': 'Espaço e equipamentos em dia', 'A7.3': 'Controlar dinheiro, desperdício e riscos',
+  'A8.1': 'Acompanhar os números do restaurante', 'A8.2': 'Descobrir a causa dos problemas que se repetem', 'A8.3': 'Conferir se as melhorias deram certo'
+};
+const nomeSimples = (p) => NOME_SIMPLES[p.id] || p.nome;
+// Faixas com nomes simples para o PDF
+const FAIXA_SIMPLES = { 'Muito incipiente': 'Começando', 'Predominantemente informal': 'Informal', 'Em estruturação': 'Se organizando', 'Gerenciada': 'Organizada' };
 const CUSTOS = ['Sem custo', 'Custo baixo', 'Custo médio', 'Custo alto'];
 // 5W2H + indicador. k = campo salvo; t = rótulo; tipo: area (texto longo), linha, prazo, custo
 const CAMPOS_5W2H = [
@@ -718,7 +732,7 @@ function desenharMiniaturas() {
 // ---------------- PDF (3 páginas A4) ----------------
 function barraNivel(m, fx) {
   const iFx = FAIXAS.indexOf(fx);
-  return `<div style="position:relative;margin:38px 0 6px;display:flex;gap:5px">${FAIXAS.map((f, k) => `<div style="flex:1"><div style="height:16px;border-radius:5px;background:${k === iFx ? f.cor : '#E3EAF4'}"></div><div style="font-size:10.5px;color:#1E3F73;margin-top:6px;text-align:center">${f.rot}</div></div>`).join('')}
+  return `<div style="position:relative;margin:38px 0 6px;display:flex;gap:5px">${FAIXAS.map((f, k) => `<div style="flex:1"><div style="height:16px;border-radius:5px;background:${k === iFx ? f.cor : '#E3EAF4'}"></div><div style="font-size:10.5px;color:#1E3F73;margin-top:6px;text-align:center">${FAIXA_SIMPLES[f.rot]}</div></div>`).join('')}
     <div style="position:absolute;left:${(m / 3) * 100}%;top:-30px;transform:translateX(-50%);text-align:center;font-weight:700;font-size:13px;color:#081326">${fmt(m)}<div style="width:2px;height:22px;background:#081326;margin:2px auto 0"></div></div></div>`;
 }
 function rodape(n, total) { return `<div class="rod"><span>PRODLab · Laboratório de Produção · FCTE/UnB</span><span>${n} de ${total}</span></div>`; }
@@ -730,19 +744,25 @@ function paginasPDF() {
   const fortes = R.praticas.filter((p) => typeof p.nota === 'number' && p.nota >= 2).sort((a, b) => b.nota - a.nota).slice(0, 3);
   const atencao = R.lacunas.slice().sort((a, b) => (b.prioridade ?? -1) - (a.prioridade ?? -1) || a.nota - b.nota).slice(0, 3);
   const p1 = `<div class="pdfpg">${band('Diagnóstico de gestão', 'Como está a gestão hoje')}<div class="corpo">
-    <div style="font-size:13px;color:#1E3F73">Nível de gestão</div><div class="nivel">${fx.rot} · ${fmt(m)} de 3</div>${barraNivel(m, fx)}
+    <p class="intro-pdf">Este relatório mostra como está a gestão do restaurante hoje. Ele foi feito pela equipe da UnB a partir da visita${diag.autoavaliacao ? ' e do questionário que vocês responderam' : ''}. Não é uma fiscalização: é um retrato para ajudar o negócio a crescer.</p>
+    <h2 style="margin-top:18px">Nível de gestão</h2>
+    <p class="expl">Uma nota de 0 a 3 para o quanto a gestão está organizada. 0 quer dizer que ainda não existe uma rotina; 3 quer dizer que é feito sempre, com registro e acompanhamento.</p>
+    <div class="nivel">${FAIXA_SIMPLES[fx.rot]} · ${fmt(m)} de 3</div>${barraNivel(m, fx)}
     <h2>Como está cada área</h2>
+    <p class="expl">O restaurante foi olhado em 8 áreas, com 3 pontos em cada uma. Quanto maior a barra, mais organizada está a área.</p>
     ${areas.map((d) => `<div class="area"><span>${DIM[d.codigo].simples}</span><span class="trilho"><i style="width:${(d.media / 3) * 100}%;background:${faixaDe(d.media).cor}"></i></span><b style="text-align:right">${fmt(d.media, 1)}</b></div>`).join('')}
-    <div class="duas" style="margin-top:26px">
-      <div class="caixa forte"><b>Pontos fortes</b>${fortes.length ? `<ul>${fortes.map((p) => `<li>${esc(p.nome)}</li>`).join('')}</ul>` : `<span>${areas[0] ? 'A área mais organizada é ' + DIM[areas[0].codigo].simples + '.' : '—'}</span>`}</div>
-      <div class="caixa atencao"><b>Pontos de atenção</b>${atencao.length ? `<ul>${atencao.map((p) => `<li>${esc(p.nome)}</li>`).join('')}</ul>` : '<span>Nenhum ponto crítico encontrado.</span>'}</div>
+    <div class="duas" style="margin-top:22px">
+      <div class="caixa forte"><b>Pontos fortes</b><div class="expl-c">O que o restaurante já faz bem.</div>${fortes.length ? `<ul>${fortes.map((p) => `<li>${esc(nomeSimples(p))}</li>`).join('')}</ul>` : `<span>${areas[0] ? 'A área mais organizada é ' + DIM[areas[0].codigo].simples + '.' : '—'}</span>`}</div>
+      <div class="caixa atencao"><b>Pontos de atenção</b><div class="expl-c">Onde melhorar faz mais diferença agora.</div>${atencao.length ? `<ul>${atencao.map((p) => `<li>${esc(nomeSimples(p))}</li>`).join('')}</ul>` : '<span>Nenhum ponto crítico encontrado.</span>'}</div>
     </div></div>${rodape(1, '{{TOTAL}}')}</div>`;
   const comeco = lacunasPlano().slice(0, 3);
-  const motivo = (p) => { const o = String(p.observacao || '').trim(); return o ? o.split(/(?<=[.!?])\s/)[0] : PRAT[p.id].rubricas[String(p.nota)]; };
+  const hoje = (p) => SIMPLES[p.id]?.opcoes?.[String(p.nota)] || '';
+  const proximo = (p) => SIMPLES[p.id]?.opcoes?.[String(Math.min(3, p.nota + 1))] || '';
+  const visto = (p) => { const o = String(p.observacao || '').trim(); return o ? o.split(/(?<=[.!?])\s/)[0] : ''; };
   const acoes = diag.plano.acoes.filter((a) => String(a.oque || '').trim());
   const cartao = (a, i) => `<div class="acao-pdf"><div class="t"><span class="n">${i + 1}</span><b>${esc(a.oque)}</b></div>
     <div class="g">${ORDEM_PDF.map(([k, cls]) => { const c = CAMPOS_5W2H.find((x) => x.k === k); return `<div class="${cls}"><span>${c.t}</span>${esc(a[k] || '—')}</div>`; }).join('')}</div></div>`;
-  const NA_P2 = 2, POR_PAG = 3;
+  const NA_P2 = 1, POR_PAG = 3;
   const grupos = [acoes.slice(0, NA_P2)];
   for (let k = NA_P2; k < acoes.length; k += POR_PAG) grupos.push(acoes.slice(k, k + POR_PAG));
   const total = 1 + grupos.length + 1;
@@ -751,8 +771,12 @@ function paginasPDF() {
     const ini = gi === 0 ? 0 : NA_P2 + (gi - 1) * POR_PAG;
     pags.push(`<div class="pdfpg quebra">${band('Plano de ação', gi === 0 ? 'O que fazer agora' : 'O que fazer agora (continuação)')}<div class="corpo">
       ${gi === 0 ? `<h2 style="margin-top:4px">Por onde começar</h2>
-      ${comeco.length ? comeco.map((p, i) => `<div class="comeco"><span class="n">${i + 1}</span><div><b>${esc(p.nome)}</b><div style="color:#1E3F73">${esc(motivo(p))}</div></div></div>`).join('') : '<p>Nenhuma lacuna nos projetos escolhidos.</p>'}
-      <h2>Ações</h2>` : ''}
+      <p class="expl">Os 3 pontos que mais pesam hoje, pela nota e pelo impacto no restaurante.</p>
+      ${comeco.length ? comeco.map((p, i) => `<div class="comeco"><span class="n">${i + 1}</span><div><b>${esc(nomeSimples(p))}</b>
+        ${hoje(p) ? `<div class="hoje"><span>Hoje:</span> “${esc(hoje(p))}”</div>` : ''}${visto(p) ? `<div class="hoje"><span>O que vimos:</span> ${esc(visto(p))}</div>` : ''}
+        ${p.nota < 3 && proximo(p) ? `<div class="hoje"><span>Próximo passo:</span> “${esc(proximo(p))}”</div>` : ''}</div></div>`).join('') : '<p>Nenhuma lacuna nos projetos escolhidos.</p>'}
+      <h2>Ações</h2>
+      <p class="expl">Cada ação diz o que fazer, por quê, onde, quem cuida, quando, como e quanto custa, e como saber se deu certo.</p>` : ''}
       ${g.length ? g.map((a, k) => cartao(a, ini + k)).join('') : '<p>As ações serão combinadas com a equipe.</p>'}
       ${gi === grupos.length - 1 ? '<p style="font-size:11.5px;color:#1E3F73;margin-top:10px">Ações revisadas pela equipe da UnB.</p>' : ''}</div>${rodape(2 + gi, total)}</div>`);
   });
@@ -760,7 +784,7 @@ function paginasPDF() {
     <div class="recado">${esc(diag.recado || '')}</div>
     <div class="assin"><div><b>${esc(f.equipe || '')}</b><br>Equipe PRODLab · UnB</div><div><b>${ORIENTADOR}</b><br>Orientador · FCTE/UnB</div></div>
     <h2>Próximos passos</h2>
-    <div class="passo"><span class="comeco" style="margin:0"><span class="n">1</span></span><div>Escolha uma ação da página 2 para começar esta semana.</div></div>
+    <div class="passo"><span class="comeco" style="margin:0"><span class="n">1</span></span><div>Escolha uma das ações do plano para começar esta semana.</div></div>
     <div class="passo"><span class="comeco" style="margin:0"><span class="n">2</span></span><div>Daqui a 3 meses, responda de novo o questionário pelo mesmo link e veja o que mudou.</div></div>
     <div class="passo"><span class="comeco" style="margin:0"><span class="n">3</span></span><div>Fale com a equipe se tiver dúvidas ou quiser ajuda para colocar as ações em prática.</div></div>
     <div class="nota-met"><b>Como este diagnóstico foi feito.</b> A equipe avaliou 24 práticas de gestão em 8 áreas, com base no modelo MM-Rest, combinando o que viu no restaurante, a conversa com o responsável, documentos e sistemas. Cada prática recebe uma nota de 0 a 3. O resultado mostra o momento da visita; não é fiscalização nem auditoria.</div>
