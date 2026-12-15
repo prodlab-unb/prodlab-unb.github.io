@@ -41,6 +41,20 @@ const DOT_CLASSE = Object.fromEntries(CLASSES.map((c) => [c.rot, c.dot]));
 const EVID = [['OBS', 'Vi com meus olhos'], ['ENT', 'O entrevistado contou'], ['DOC', 'Vi um documento ou registro'], ['SIS', 'Vi no sistema ou no computador']];
 const IMPACTO = [[1, 'Baixo'], [2, 'Médio'], [3, 'Alto']];
 const PRAZOS = CFG.horizontes.map((h) => h.id);
+const CUSTOS = ['Sem custo', 'Custo baixo', 'Custo médio', 'Custo alto'];
+// 5W2H + indicador. k = campo salvo; t = rótulo; tipo: area (texto longo), linha, prazo, custo
+const CAMPOS_5W2H = [
+  { k: 'oque', t: 'O quê', d: 'o que fazer', tipo: 'area', larga: true },
+  { k: 'porque', t: 'Por quê', d: 'problema que resolve', tipo: 'area' },
+  { k: 'onde', t: 'Onde', d: 'parte do restaurante', tipo: 'linha' },
+  { k: 'quem', t: 'Quem', d: 'responsável', tipo: 'linha' },
+  { k: 'prazo', t: 'Quando', d: 'prazo', tipo: 'prazo' },
+  { k: 'como', t: 'Como', d: 'os passos', tipo: 'area', larga: true },
+  { k: 'quanto', t: 'Quanto', d: 'custo', tipo: 'custo' },
+  { k: 'medir', t: 'Como saber se deu certo', d: 'indicador', tipo: 'area' }
+];
+const ORDEM_PDF = [['porque', 'larga'], ['onde', ''], ['quem', ''], ['prazo', ''], ['como', 'larga'], ['quanto', ''], ['medir', 'dupla']];
+const acaoVazia = (extra = {}) => ({ oque: '', porque: '', onde: '', quem: '', prazo: PRAZOS[0], como: '', quanto: CUSTOS[0], medir: '', ia: false, ...extra });
 const PRAT = Object.fromEntries(CFG.praticas.map((p) => [p.id, p]));
 const PROJ = Object.fromEntries(CFG.projetos.map((p) => [p.id, p]));
 const CHAVE_RECOLHIDO = 'prodlab_lado_recolhido';
@@ -642,16 +656,14 @@ function abaPlano() {
   <div id="iaMsg"></div>
   <section class="card" style="margin-bottom:1rem"><h2>Projetos no plano</h2>
     ${comLacuna.length ? `<div class="projs">${comLacuna.map((pj) => `<label class="chk"><input type="checkbox" data-proj="${pj.id}" ${sel.includes(pj.id) ? 'checked' : ''}><span class="box" aria-hidden="true"></span>${pj.id} · ${esc(pj.nome)}</label>`).join('')}</div>` : '<p class="sub">Sem lacunas ainda.</p>'}</section>
-  <section class="card"><h2>Ações</h2>
-    <div class="acoes-l">
-      <div class="acao-cab" aria-hidden="true"><span>O que fazer</span><span>Prazo</span><span>Como medir</span><span></span><span></span></div>
-      ${acoes.length ? acoes.map((a, i) => `<div class="acao-l">
-        <label><span class="rot-m">O que fazer</span><textarea class="inp" rows="2" data-acao-i="${i}" data-k="oque">${esc(a.oque)}</textarea></label>
-        <label><span class="rot-m">Prazo</span><select class="inp" data-acao-i="${i}" data-k="prazo">${PRAZOS.map((p) => `<option ${a.prazo === p ? 'selected' : ''}>${p}</option>`).join('')}</select></label>
-        <label><span class="rot-m">Como medir</span><textarea class="inp" rows="2" data-acao-i="${i}" data-k="medir">${esc(a.medir)}</textarea></label>
-        <span>${a.ia ? `<button type="button" class="tag-ia ${a.revisada ? 'ok' : ''}" data-revisar="${i}" aria-pressed="${!!a.revisada}" title="Clique quando tiver revisado">${a.revisada ? 'IA · revisada' : 'IA · revisar'}</button>` : ''}</span>
-        <button type="button" class="remover" data-remover="${i}" aria-label="Remover ação ${i + 1}">×</button></div>`).join('') : '<p class="sub" style="padding:.6rem 0">Nenhuma ação ainda. Gere a minuta com a IA ou adicione à mão.</p>'}
-    </div>
+  <section class="card"><h2>Ações · 5W2H ${info('Cada ação responde: o quê, por quê, onde, quem, quando, como e quanto custa, mais como saber se deu certo.')}</h2>
+    ${acoes.length ? acoes.map((a, i) => `<div class="acao-c">
+      <div class="acao-topo"><b>Ação ${i + 1}</b>${a.ia ? `<button type="button" class="tag-ia ${a.revisada ? 'ok' : ''}" data-revisar="${i}" aria-pressed="${!!a.revisada}" title="Clique quando tiver revisado">${a.revisada ? 'IA · revisada' : 'IA · revisar'}</button>` : ''}<button type="button" class="remover" data-remover="${i}" aria-label="Remover ação ${i + 1}">×</button></div>
+      <div class="acao-g">${CAMPOS_5W2H.map((c) => `<label class="${c.larga ? 'larga' : ''}"><span class="rot-c">${c.t} <span>· ${c.d}</span></span>${
+        c.tipo === 'prazo' ? `<select class="inp" data-acao-i="${i}" data-k="prazo">${PRAZOS.map((p) => `<option ${a.prazo === p ? 'selected' : ''}>${p}</option>`).join('')}</select>`
+        : c.tipo === 'custo' ? `<select class="inp" data-acao-i="${i}" data-k="quanto">${CUSTOS.map((p) => `<option ${(a.quanto || CUSTOS[0]) === p ? 'selected' : ''}>${p}</option>`).join('')}</select>`
+        : c.tipo === 'linha' ? `<input class="inp" data-acao-i="${i}" data-k="${c.k}" value="${esc(a[c.k] || '')}">`
+        : `<textarea class="inp" rows="2" data-acao-i="${i}" data-k="${c.k}">${esc(a[c.k] || '')}</textarea>`}</label>`).join('')}</div></div>`).join('') : '<p class="sub" style="padding:.6rem 0">Nenhuma ação ainda. Gere a minuta com a IA ou adicione à mão.</p>'}
     <button class="btn cont peq" style="margin-top:.8rem" data-acao="addAcao">+ Adicionar ação</button></section>`;
 }
 
@@ -689,7 +701,7 @@ function abaRevisar() {
   return `<div class="rec-g"><section class="card"><h2>Antes de baixar</h2><ul class="checks">
     ${verificacoes().map(([ok, t, link]) => `<li><span class="${ok ? 'ok' : 'av2'}" aria-hidden="true">${ok ? '✓' : '!'}</span><span>${t}</span>${link ? `<a style="margin-left:auto" href="${link}">corrigir</a>` : ''}</li>`).join('')}
   </ul><p class="sub" style="margin-top:.8rem">Os avisos não impedem de baixar.</p></section>
-  <section class="card"><h2>PDF · 3 páginas</h2><div class="miniat" id="miniat"><div class="pg"></div><div class="pg"></div><div class="pg"></div></div>
+  <section class="card"><h2>PDF · ${paginasPDF().length} páginas</h2><div class="miniat" id="miniat">${paginasPDF().map(() => '<div class="pg"></div>').join('')}</div>
     <div style="display:flex;gap:.6rem;margin-top:1rem;flex-wrap:wrap"><button class="btn cont" data-acao="telaCheia">Abrir em tela cheia</button><button class="btn" data-acao="pdf" id="btnPDF">Baixar PDF</button></div></section></div>`;
 }
 
@@ -709,7 +721,7 @@ function barraNivel(m, fx) {
   return `<div style="position:relative;margin:38px 0 6px;display:flex;gap:5px">${FAIXAS.map((f, k) => `<div style="flex:1"><div style="height:16px;border-radius:5px;background:${k === iFx ? f.cor : '#E3EAF4'}"></div><div style="font-size:10.5px;color:#1E3F73;margin-top:6px;text-align:center">${f.rot}</div></div>`).join('')}
     <div style="position:absolute;left:${(m / 3) * 100}%;top:-30px;transform:translateX(-50%);text-align:center;font-weight:700;font-size:13px;color:#081326">${fmt(m)}<div style="width:2px;height:22px;background:#081326;margin:2px auto 0"></div></div></div>`;
 }
-function rodape(n) { return `<div class="rod"><span>PRODLab · Laboratório de Produção · FCTE/UnB</span><span>${n} de 3</span></div>`; }
+function rodape(n, total) { return `<div class="rod"><span>PRODLab · Laboratório de Produção · FCTE/UnB</span><span>${n} de ${total}</span></div>`; }
 
 function paginasPDF() {
   const f = diag.ficha; const m = R.maturidadeGlobal ?? 0; const fx = faixaDe(m);
@@ -724,16 +736,26 @@ function paginasPDF() {
     <div class="duas" style="margin-top:26px">
       <div class="caixa forte"><b>Pontos fortes</b>${fortes.length ? `<ul>${fortes.map((p) => `<li>${esc(p.nome)}</li>`).join('')}</ul>` : `<span>${areas[0] ? 'A área mais organizada é ' + DIM[areas[0].codigo].simples + '.' : '—'}</span>`}</div>
       <div class="caixa atencao"><b>Pontos de atenção</b>${atencao.length ? `<ul>${atencao.map((p) => `<li>${esc(p.nome)}</li>`).join('')}</ul>` : '<span>Nenhum ponto crítico encontrado.</span>'}</div>
-    </div></div>${rodape(1)}</div>`;
+    </div></div>${rodape(1, '{{TOTAL}}')}</div>`;
   const comeco = lacunasPlano().slice(0, 3);
   const motivo = (p) => { const o = String(p.observacao || '').trim(); return o ? o.split(/(?<=[.!?])\s/)[0] : PRAT[p.id].rubricas[String(p.nota)]; };
   const acoes = diag.plano.acoes.filter((a) => String(a.oque || '').trim());
-  const p2 = `<div class="pdfpg quebra">${band('Plano de ação', 'O que fazer agora')}<div class="corpo">
-    <h2 style="margin-top:4px">Por onde começar</h2>
-    ${comeco.length ? comeco.map((p, i) => `<div class="comeco"><span class="n">${i + 1}</span><div><b>${esc(p.nome)}</b><div style="color:#1E3F73">${esc(motivo(p))}</div></div></div>`).join('') : '<p>Nenhuma lacuna nos projetos escolhidos.</p>'}
-    <h2>Ações</h2>
-    ${acoes.length ? `<table><thead><tr><th style="width:46%">Ação</th><th style="width:16%">Prazo</th><th>Como saber se deu certo</th></tr></thead><tbody>${acoes.map((a) => `<tr><td>${esc(a.oque)}</td><td>${esc(a.prazo)}</td><td>${esc(a.medir)}</td></tr>`).join('')}</tbody></table>` : '<p>As ações serão combinadas com a equipe.</p>'}
-    <p style="font-size:11.5px;color:#1E3F73;margin-top:14px">Ações revisadas pela equipe da UnB.</p></div>${rodape(2)}</div>`;
+  const cartao = (a, i) => `<div class="acao-pdf"><div class="t"><span class="n">${i + 1}</span><b>${esc(a.oque)}</b></div>
+    <div class="g">${ORDEM_PDF.map(([k, cls]) => { const c = CAMPOS_5W2H.find((x) => x.k === k); return `<div class="${cls}"><span>${c.t}</span>${esc(a[k] || '—')}</div>`; }).join('')}</div></div>`;
+  const NA_P2 = 2, POR_PAG = 3;
+  const grupos = [acoes.slice(0, NA_P2)];
+  for (let k = NA_P2; k < acoes.length; k += POR_PAG) grupos.push(acoes.slice(k, k + POR_PAG));
+  const total = 1 + grupos.length + 1;
+  const pags = [p1.replace('{{TOTAL}}', total)];
+  grupos.forEach((g, gi) => {
+    const ini = gi === 0 ? 0 : NA_P2 + (gi - 1) * POR_PAG;
+    pags.push(`<div class="pdfpg quebra">${band('Plano de ação', gi === 0 ? 'O que fazer agora' : 'O que fazer agora (continuação)')}<div class="corpo">
+      ${gi === 0 ? `<h2 style="margin-top:4px">Por onde começar</h2>
+      ${comeco.length ? comeco.map((p, i) => `<div class="comeco"><span class="n">${i + 1}</span><div><b>${esc(p.nome)}</b><div style="color:#1E3F73">${esc(motivo(p))}</div></div></div>`).join('') : '<p>Nenhuma lacuna nos projetos escolhidos.</p>'}
+      <h2>Ações</h2>` : ''}
+      ${g.length ? g.map((a, k) => cartao(a, ini + k)).join('') : '<p>As ações serão combinadas com a equipe.</p>'}
+      ${gi === grupos.length - 1 ? '<p style="font-size:11.5px;color:#1E3F73;margin-top:10px">Ações revisadas pela equipe da UnB.</p>' : ''}</div>${rodape(2 + gi, total)}</div>`);
+  });
   const p3 = `<div class="pdfpg quebra">${band('Um recado da equipe', 'Obrigada por nos receber')}<div class="corpo">
     <div class="recado">${esc(diag.recado || '')}</div>
     <div class="assin"><div><b>${esc(f.equipe || '')}</b><br>Equipe PRODLab · UnB</div><div><b>${ORIENTADOR}</b><br>Orientador · FCTE/UnB</div></div>
@@ -742,8 +764,9 @@ function paginasPDF() {
     <div class="passo"><span class="comeco" style="margin:0"><span class="n">2</span></span><div>Daqui a 3 meses, responda de novo o questionário pelo mesmo link e veja o que mudou.</div></div>
     <div class="passo"><span class="comeco" style="margin:0"><span class="n">3</span></span><div>Fale com a equipe se tiver dúvidas ou quiser ajuda para colocar as ações em prática.</div></div>
     <div class="nota-met"><b>Como este diagnóstico foi feito.</b> A equipe avaliou 24 práticas de gestão em 8 áreas, com base no modelo MM-Rest, combinando o que viu no restaurante, a conversa com o responsável, documentos e sistemas. Cada prática recebe uma nota de 0 a 3. O resultado mostra o momento da visita; não é fiscalização nem auditoria.</div>
-  </div>${rodape(3)}</div>`;
-  return [p1, p2, p3];
+  </div>${rodape(total, total)}</div>`;
+  pags.push(p3);
+  return pags;
 }
 
 function telaCheia() {
@@ -791,12 +814,12 @@ async function gerarMinuta() {
     observado: String(p.observacao || '').slice(0, 600), acaoReferencia: PRAT[p.id].acaoSugerida
   }));
   try {
-    const { data, error } = await st.supa.functions.invoke('bright-handler', { body: { praticas, prazos: PRAZOS } });
+    const { data, error } = await st.supa.functions.invoke('bright-handler', { body: { praticas, prazos: PRAZOS, custos: CUSTOS } });
     if (error) {
       let det = ''; try { det = (await error.context?.json?.())?.erro || ''; } catch { /* sem corpo */ }
       throw new Error(det || error.message);
     }
-    const novas = (data?.acoes || []).filter((a) => a && a.oque).map((a) => ({ oque: String(a.oque), prazo: PRAZOS.includes(a.prazo) ? a.prazo : PRAZOS[0], medir: String(a.medir || ''), pratica: a.pratica || '', ia: true, revisada: false }));
+    const novas = (data?.acoes || []).filter((a) => a && a.oque).map((a) => acaoVazia({ oque: String(a.oque), porque: String(a.porque || ''), onde: String(a.onde || ''), quem: String(a.quem || ''), prazo: PRAZOS.includes(a.prazo) ? a.prazo : PRAZOS[0], como: String(a.como || ''), quanto: CUSTOS.includes(a.quanto) ? a.quanto : CUSTOS[0], medir: String(a.medir || ''), pratica: a.pratica || '', ia: true, revisada: false }));
     if (!novas.length) throw new Error('a IA não devolveu ações');
     diag.plano.acoes = [...diag.plano.acoes.filter((a) => !a.ia), ...novas];
     alterado(); render(); msgIA(`Pronto: ${novas.length} ações escritas. Revise cada uma e clique na etiqueta “IA · revisar” quando estiver ok.`);
@@ -807,7 +830,7 @@ async function gerarMinuta() {
 }
 
 function acoesReferencia() {
-  const novas = lacunasPlano().slice(0, 3).map((p) => ({ oque: PRAT[p.id].acaoSugerida, prazo: PRAZOS[0], medir: '', pratica: p.id, ia: false }));
+  const novas = lacunasPlano().slice(0, 3).map((p) => acaoVazia({ oque: PRAT[p.id].acaoSugerida, porque: `Melhorar "${p.nome}" (hoje com nota ${p.nota} de 3).`, pratica: p.id }));
   diag.plano.acoes = [...diag.plano.acoes, ...novas]; alterado(); render();
 }
 
@@ -881,7 +904,7 @@ function ligarEventos() {
     if (a === 'csv') return exportarCSV();
     if (a === 'copiarGeral') { try { await navigator.clipboard.writeText(linkGeral()); toast('Link copiado'); } catch { prompt('Copie o link:', linkGeral()); } return; }
     if (a === 'json') { localStorage.setItem('prodlab_ultima_copia', new Date().toISOString()); setTimeout(render, 300); } if (a === 'json') return baixar('prodlab_copia_' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(locais(), null, 2), 'application/json');
-    if (a === 'addAcao') { diag.plano.acoes.push({ oque: '', prazo: PRAZOS[0], medir: '', ia: false }); alterado(); render(); $$('.acao-l textarea[data-k="oque"]').pop()?.focus(); return; }
+    if (a === 'addAcao') { diag.plano.acoes.push(acaoVazia()); alterado(); render(); $$('.acao-c textarea[data-k="oque"]').pop()?.focus(); return; }
     if (a === 'ia') return gerarMinuta();
     if (a === 'referencia') return acoesReferencia();
     if (a === 'pdf') return baixarPDF();

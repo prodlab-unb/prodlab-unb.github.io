@@ -45,10 +45,11 @@ Deno.serve(async (req) => {
   if (!chave) return json({ erro: 'GEMINI_API_KEY não configurada no Supabase' }, 500);
   const modelo = Deno.env.get('GEMINI_MODEL') || 'gemini-3.5-flash';
 
-  let corpo: { praticas?: Pratica[]; prazos?: string[] };
+  let corpo: { praticas?: Pratica[]; prazos?: string[]; custos?: string[] };
   try { corpo = await req.json(); } catch { return json({ erro: 'corpo inválido' }, 400); }
   const praticas = (corpo.praticas ?? []).slice(0, 3);
   const prazos = (corpo.prazos ?? ['Curto prazo', 'Médio prazo', 'Posterior']).slice(0, 5).map((p) => corta(p, 30));
+  const custos = (corpo.custos ?? ['Sem custo', 'Custo baixo', 'Custo médio', 'Custo alto']).slice(0, 5).map((p) => corta(p, 30));
   if (!praticas.length) return json({ erro: 'nenhuma prática enviada' }, 400);
 
   const lista = praticas.map((p) => `- [${corta(p.id, 8)}] ${corta(p.nome, 120)} (área: ${corta(p.area, 60)})
@@ -63,16 +64,20 @@ Deno.serve(async (req) => {
 Lacunas escolhidas pela equipe:
 ${lista}
 
-Escreva de 1 a 2 ações para cada lacuna (no máximo 6 no total). Regras:
+Escreva de 1 a 2 ações para cada lacuna (no máximo 6 no total), no formato 5W2H. Regras:
 - Português do Brasil, linguagem simples, para o dono do restaurante ler. Sem siglas e sem termos técnicos.
-- Cada ação começa com um verbo e cabe em uma frase curta (até 20 palavras).
-- Solução mínima e barata primeiro: checklist, anotação em caderno ou planilha simples, quadro na parede, combinado com a equipe, treinamento rápido. Nada de comprar sistema.
-- Use o que a equipe observou. Não invente números nem fatos.
-- "prazo" deve ser exatamente um destes: ${prazos.join(' | ')}.
+- "oque": a ação, começando com um verbo, em uma frase curta (até 20 palavras).
+- "porque": o problema que a ação resolve, ligado ao que a equipe observou (uma frase).
+- "onde": a parte do restaurante (por exemplo: cozinha, estoque, salão, caixa, delivery).
+- "quem": a função responsável no restaurante (por exemplo: dono, gerente, cozinheiro responsável). Nunca invente nomes de pessoas.
+- "prazo": exatamente um destes: ${prazos.join(' | ')}.
+- "como": de 2 a 4 passos curtos, separados por ponto e vírgula.
+- "quanto": exatamente um destes: ${custos.join(' | ')}. Solução mínima e barata primeiro: checklist, caderno ou planilha simples, quadro na parede, combinado com a equipe, treinamento rápido. Nada de comprar sistema.
 - "medir": um jeito simples de saber se deu certo (ex.: "lista usada 4 semanas seguidas").
 - "pratica": o código entre colchetes da lacuna.
+- Use o que a equipe observou. Não invente números nem fatos.
 
-Responda só com JSON no formato {"acoes":[{"pratica":"A3.2","oque":"...","prazo":"Curto prazo","medir":"..."}]}`;
+Responda só com JSON no formato {"acoes":[{"pratica":"A3.2","oque":"...","porque":"...","onde":"...","quem":"...","prazo":"Curto prazo","como":"...","quanto":"Sem custo","medir":"..."}]}`;
 
   // 3) Gemini
   let resp: Response;
@@ -82,7 +87,7 @@ Responda só com JSON no formato {"acoes":[{"pratica":"A3.2","oque":"...","prazo
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chave },
       body: JSON.stringify({
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 8192 }
+        generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 12000 }
       })
     });
   } catch (e) {
@@ -100,7 +105,12 @@ Responda só com JSON no formato {"acoes":[{"pratica":"A3.2","oque":"...","prazo
     return {
       pratica: corta(x.pratica, 8),
       oque: corta(x.oque, 300),
+      porque: corta(x.porque, 300),
+      onde: corta(x.onde, 100),
+      quem: corta(x.quem, 100),
       prazo: prazos.includes(String(x.prazo)) ? String(x.prazo) : prazos[0],
+      como: corta(x.como, 500),
+      quanto: custos.includes(String(x.quanto)) ? String(x.quanto) : custos[0],
       medir: corta(x.medir, 200)
     };
   }).filter((a) => a.oque);

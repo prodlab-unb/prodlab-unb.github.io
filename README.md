@@ -35,7 +35,7 @@ O motor de cálculo é conferido contra a planilha original do método: `npm tes
 
 ## Inteligência artificial
 
-A IA (Gemini) **não dá notas**. Ela só escreve uma minuta de ações para as 3 maiores lacunas; cada ação chega marcada "IA · revisar" e a equipe revisa antes de ir para o PDF. O nome do restaurante e de pessoas não é enviado.
+A IA (Gemini) **não dá notas**. Ela só escreve uma minuta de ações no formato 5W2H (o quê, por quê, onde, quem, quando, como, quanto custa e como saber se deu certo) para as 3 maiores lacunas; cada ação chega marcada "IA · revisar" e a equipe revisa antes de ir para o PDF. O nome do restaurante e de pessoas não é enviado.
 
 A chamada passa por uma Edge Function do Supabase (`supabase/functions/gerar-minuta`), que só atende quem está logado e cadastrado na equipe. A chave do Gemini fica guardada como segredo no Supabase e nunca vai para o site nem para o GitHub.
 
