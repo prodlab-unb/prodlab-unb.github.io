@@ -1,0 +1,14 @@
+# Dependências e build
+node_modules/
+dist/
+
+# Segredos e configurações locais (copie public/configExample.js para config.js)
+config.js
+geminiConfig.js
+.env
+.env.*
+!.env.example
+
+# Sistema
+.DS_Store
+Thumbs.db

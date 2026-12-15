@@ -1,0 +1,109 @@
+// Supabase Edge Function: gerar-minuta
+// Escreve a minuta do plano de ação (IA Gemini) a partir das maiores lacunas do diagnóstico.
+//
+// - Só responde para quem está logado E está na tabela `equipe` (função eh_equipe, ver seguranca_v2.sql).
+// - A chave do Gemini fica só aqui, como segredo do Supabase (GEMINI_API_KEY). Nunca vai para o site.
+// - O painel não envia nome do restaurante nem de pessoas.
+//
+// Segredos (Supabase → Edge Functions → Secrets):
+//   GEMINI_API_KEY  (obrigatório)
+//   GEMINI_MODEL    (opcional, padrão gemini-3.5-flash)
+
+import { createClient } from 'jsr:@supabase/supabase-js@2';
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS'
+};
+const json = (corpo: unknown, status = 200) =>
+  new Response(JSON.stringify(corpo), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+
+type Pratica = {
+  id: string; nome: string; area: string; nota: number; impacto: number | null; critica: boolean;
+  situacaoAtual: string; proximoNivel: string; observado: string; acaoReferencia: string;
+};
+
+const corta = (v: unknown, n: number) => String(v ?? '').slice(0, n);
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  if (req.method !== 'POST') return json({ erro: 'use POST' }, 405);
+
+  // 1) Quem está pedindo é da equipe?
+  const auth = req.headers.get('Authorization') ?? '';
+  if (!auth.startsWith('Bearer ')) return json({ erro: 'faça login no painel' }, 401);
+  const supa = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+    global: { headers: { Authorization: auth } }
+  });
+  const { data: ehEquipe, error: errEquipe } = await supa.rpc('eh_equipe');
+  if (errEquipe) return json({ erro: 'não foi possível conferir o acesso: ' + errEquipe.message }, 500);
+  if (!ehEquipe) return json({ erro: 'seu e-mail não está na tabela equipe' }, 403);
+
+  // 2) Entrada
+  const chave = Deno.env.get('GEMINI_API_KEY');
+  if (!chave) return json({ erro: 'GEMINI_API_KEY não configurada no Supabase' }, 500);
+  const modelo = Deno.env.get('GEMINI_MODEL') || 'gemini-3.5-flash';
+
+  let corpo: { praticas?: Pratica[]; prazos?: string[] };
+  try { corpo = await req.json(); } catch { return json({ erro: 'corpo inválido' }, 400); }
+  const praticas = (corpo.praticas ?? []).slice(0, 3);
+  const prazos = (corpo.prazos ?? ['Curto prazo', 'Médio prazo', 'Posterior']).slice(0, 5).map((p) => corta(p, 30));
+  if (!praticas.length) return json({ erro: 'nenhuma prática enviada' }, 400);
+
+  const lista = praticas.map((p) => `- [${corta(p.id, 8)}] ${corta(p.nome, 120)} (área: ${corta(p.area, 60)})
+  nota atual ${Number(p.nota)} de 3${p.critica ? ' (prática crítica)' : ''}; peso para o restaurante: ${p.impacto ?? 'não informado'} de 3
+  como está hoje: ${corta(p.situacaoAtual, 300)}
+  próximo nível: ${corta(p.proximoNivel, 300)}
+  o que a equipe observou: ${corta(p.observado, 600) || 'sem anotação'}
+  ação de referência do método: ${corta(p.acaoReferencia, 300)}`).join('\n');
+
+  const prompt = `Você ajuda estudantes de Engenharia da Universidade de Brasília a escrever o plano de ação de um pequeno restaurante, depois de uma visita de diagnóstico.
+
+Lacunas escolhidas pela equipe:
+${lista}
+
+Escreva de 1 a 2 ações para cada lacuna (no máximo 6 no total). Regras:
+- Português do Brasil, linguagem simples, para o dono do restaurante ler. Sem siglas e sem termos técnicos.
+- Cada ação começa com um verbo e cabe em uma frase curta (até 20 palavras).
+- Solução mínima e barata primeiro: checklist, anotação em caderno ou planilha simples, quadro na parede, combinado com a equipe, treinamento rápido. Nada de comprar sistema.
+- Use o que a equipe observou. Não invente números nem fatos.
+- "prazo" deve ser exatamente um destes: ${prazos.join(' | ')}.
+- "medir": um jeito simples de saber se deu certo (ex.: "lista usada 4 semanas seguidas").
+- "pratica": o código entre colchetes da lacuna.
+
+Responda só com JSON no formato {"acoes":[{"pratica":"A3.2","oque":"...","prazo":"Curto prazo","medir":"..."}]}`;
+
+  // 3) Gemini
+  let resp: Response;
+  try {
+    resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chave },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 8192 }
+      })
+    });
+  } catch (e) {
+    return json({ erro: 'sem conexão com o Gemini: ' + String(e) }, 502);
+  }
+  const dados = await resp.json().catch(() => ({}));
+  if (!resp.ok) return json({ erro: 'Gemini: ' + (dados?.error?.message ?? resp.status) }, 502);
+
+  const texto: string = (dados?.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? '').join('');
+  let saida: { acoes?: unknown[] };
+  try { saida = JSON.parse(texto.replace(/^```(?:json)?\s*|\s*```$/g, '')); } catch { return json({ erro: 'a IA respondeu num formato inesperado, tente de novo' }, 502); }
+
+  const acoes = (Array.isArray(saida?.acoes) ? saida.acoes : []).slice(0, 6).map((a) => {
+    const x = a as Record<string, unknown>;
+    return {
+      pratica: corta(x.pratica, 8),
+      oque: corta(x.oque, 300),
+      prazo: prazos.includes(String(x.prazo)) ? String(x.prazo) : prazos[0],
+      medir: corta(x.medir, 200)
+    };
+  }).filter((a) => a.oque);
+
+  return json({ acoes, modelo });
+});

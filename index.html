@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PRODLab · Laboratório de Produção · FCTE/UnB</title>
+  <meta name="description" content="PRODLab, Laboratório de Produção da FCTE/UnB: diagnóstico e plano de ação para a gestão de pequenos negócios, sem custo para o empreendedor." />
+  <style>
+    :root{ --navy:#081326; --azul:#1E3F73; --azul-m:#2C5AA0; --teal:#0E6E68; --borda:#B9CCE8; --fundo:#F2F6FC; --txt:#0B1220; }
+    *{ box-sizing:border-box }
+    html{ scroll-behavior:smooth }
+    @media (prefers-reduced-motion: reduce){ html{ scroll-behavior:auto } }
+    body{ margin:0; font-family:Arial,"Helvetica Neue",Helvetica,system-ui,sans-serif; color:var(--txt); background:var(--fundo); line-height:1.5 }
+    a{ color:var(--azul-m) }
+    :focus-visible{ outline:3px solid #F2B705; outline-offset:2px }
+    .pular{ position:absolute; left:-9999px } .pular:focus{ left:1rem; top:1rem; background:#fff; padding:.5rem 1rem; z-index:9 }
+    .sr{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap }
+    .btn{ display:inline-flex; align-items:center; justify-content:center; gap:.5rem; border-radius:999px; padding:.7rem 1.4rem; font-weight:700; font-size:1rem; border:1.5px solid var(--azul); background:var(--azul); color:#fff; text-decoration:none; min-height:46px; cursor:pointer; font-family:inherit }
+    .btn.cont{ background:transparent; color:var(--azul) }
+
+    /* ---- Abertura: a tela inteira é a animação ---- */
+    .abertura{ position:relative; height:100vh; height:100svh; min-height:520px; background:var(--navy); overflow:hidden; color:#fff }
+    .abertura iframe{ position:absolute; inset:0; width:100%; height:100%; border:0 }
+    .abertura .estatico{ display:none; position:absolute; inset:0; place-items:center }
+    .abertura .estatico svg{ width:min(560px,80vw) }
+    @media (prefers-reduced-motion: reduce){ .abertura iframe{ display:none } .abertura .estatico{ display:grid } }
+    .nav{ position:absolute; top:0; left:0; right:0; z-index:2; display:flex; align-items:center; padding:0 2rem; height:72px; pointer-events:none }
+    .nav > *{ pointer-events:auto }
+    .nav svg{ height:30px; display:block }
+    .nav .dir{ margin-left:auto }
+    .nav .equipe{ color:#fff; text-decoration:none; font-weight:700; font-size:.95rem; border:1.5px solid rgba(255,255,255,.55); border-radius:999px; padding:.5rem 1.1rem; background:rgba(8,19,38,.35) }
+    .rodape-abertura{ position:absolute; left:0; right:0; bottom:0; z-index:2; display:flex; flex-direction:column; align-items:center; gap:1rem; padding:0 1rem calc(70px + 1.6rem); pointer-events:none;
+      background:linear-gradient(transparent, rgba(8,19,38,.85) 55%) }
+    .rodape-abertura > *{ pointer-events:auto }
+    .rodape-abertura p{ margin:0; color:#BFD3F2; text-align:center }
+    .entrar{ background:#fff; color:var(--navy); border-color:#fff; font-size:1.05rem; padding:.85rem 1.8rem }
+    .entrar svg{ transition:transform .3s }
+    .entrar:hover svg{ transform:translateY(3px) }
+    .onda{ display:block; width:100%; height:70px; margin-top:-69px; position:relative; z-index:3; pointer-events:none }
+
+    /* ---- Conteúdo ---- */
+    .intro{ max-width:1060px; margin:0 auto; padding:2.5rem 1.5rem 1rem; display:grid; grid-template-columns:1.1fr 1fr; gap:3rem; align-items:center; scroll-margin-top:1rem }
+    .intro h1{ font-size:2.3rem; line-height:1.15; margin:0 0 .8rem; color:var(--navy) }
+    .intro .lead{ font-size:1.1rem; color:var(--azul); margin:0 0 1.4rem }
+    .intro .botoes{ display:flex; gap:.6rem; flex-wrap:wrap }
+    .linha{ position:relative; padding-left:2.6rem; margin:0; list-style:none }
+    .linha::before{ content:""; position:absolute; left:19px; top:20px; bottom:30px; width:2px; background:linear-gradient(var(--azul-m),#14928A) }
+    .linha li{ position:relative; margin-bottom:1.4rem }
+    .linha .n{ position:absolute; left:-2.6rem; top:0; width:40px; height:40px; border-radius:50%; background:#fff; border:2.5px solid var(--azul-m); display:grid; place-items:center; font-weight:700; color:var(--azul) }
+    .linha li:nth-child(3) .n{ border-color:#14928A; color:var(--teal) }
+    .linha b{ display:block; color:var(--navy); font-size:1.08rem; padding-left:.8rem }
+    .linha span.t{ display:block; padding-left:.8rem; color:var(--azul) }
+    .seta{ transition:transform .25s }
+    [aria-expanded="true"] .seta{ transform:rotate(180deg) }
+
+    .mais{ background:#fff; border-top:1px solid #E3EAF4; border-bottom:1px solid #E3EAF4; display:grid; grid-template-rows:0fr; transition:grid-template-rows .4s ease; margin-top:2rem }
+    .mais.aberto{ grid-template-rows:1fr }
+    .mais[hidden]{ display:none }
+    .mais > div{ overflow:hidden }
+    .mais .in{ max-width:1060px; margin:0 auto; padding:2.6rem 1.5rem 2.2rem }
+    .tag{ font-size:.78rem; font-weight:700; letter-spacing:.04em; color:var(--teal); text-transform:uppercase }
+    .mais h2{ font-size:1.7rem; margin:.3rem 0 1.4rem; color:var(--navy) }
+    .grade{ display:grid; grid-template-columns:repeat(2,1fr); gap:1.6rem 3rem }
+    .grade h3{ margin:0 0 .3rem; font-size:1.05rem; color:var(--navy) }
+    .grade p{ margin:0; color:var(--azul) }
+    .areas{ display:flex; flex-wrap:wrap; gap:.4rem; margin-top:.5rem; padding:0; list-style:none }
+    .areas li{ background:#EAF1FC; color:var(--azul); border-radius:99px; padding:.25rem .7rem; font-size:.85rem; font-weight:700 }
+    .fechar{ margin-top:1.8rem }
+    @media (prefers-reduced-motion: reduce){ .mais{ transition:none } }
+
+    .faixa{ max-width:1060px; margin:2.5rem auto 3rem; padding:0 1.5rem }
+    .proj{ display:flex; align-items:center; gap:1.5rem; padding:1.4rem 0; border-top:2px solid var(--navy); border-bottom:1px solid var(--borda) }
+    .proj h2{ margin:.2rem 0; font-size:1.35rem; color:var(--navy) }
+    .proj p{ margin:0; color:var(--azul) }
+    .rod{ background:var(--navy); color:#BFD3F2; text-align:center; padding:1.6rem 1rem; font-size:.9rem }
+    .rod p{ margin:.2rem 0 }
+
+    @media (max-width:760px){
+      .nav{ padding:0 1rem; height:62px }
+      .intro{ grid-template-columns:1fr; gap:1.8rem; padding-top:1.5rem }
+      .intro h1{ font-size:1.65rem }
+      .intro .botoes .btn{ width:100% }
+      .grade{ grid-template-columns:1fr }
+      .mais h2{ font-size:1.4rem }
+      .proj{ flex-direction:column; align-items:stretch }
+      .onda{ height:40px; margin-top:-39px }
+      .rodape-abertura{ padding-bottom:calc(40px + 1.4rem) }
+    }
+  </style>
+</head>
+<body>
+  <a class="pular" href="#conteudo">Pular para o conteúdo</a>
+
+  <header class="abertura">
+    <iframe src="site/animacao.html" title="Animação: uma borboleta voa e pousa no lugar da letra o do nome PRODLab" loading="eager"></iframe>
+    <div class="estatico" aria-hidden="true"><svg viewBox="-12 4 364 104"><defs><linearGradient id="sE" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7DB0F5"/><stop offset="1" stop-color="#2B57A0"/></linearGradient><linearGradient id="sD" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7FEADF"/><stop offset="1" stop-color="#14928A"/></linearGradient></defs><g fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(-16 0)"><path d="M14 98V44"/><circle cx="34" cy="64" r="20"/><path d="M68 84V62a20 20 0 0 1 20-20"/></g><g transform="translate(16 0)"><circle cx="164" cy="64" r="20"/><path d="M184 84V24a10 10 0 0 1 20 0v60"/><circle cx="242" cy="64" r="20"/><path d="M262 44v40"/><path d="M284 14v70"/><circle cx="304" cy="64" r="20"/></g></g><g transform="translate(116 65) scale(.95)"><path d="M-2.5 -3 C-11 -26 -33 -30 -34 -16 C-35 -4 -18 0 -2.5 -0.5Z" fill="url(#sE)"/><path d="M-2.5 1 C-15 2 -27 11 -22 20 C-17 27 -6 18 -2.5 5Z" fill="url(#sE)"/><path d="M2.5 -3 C11 -26 33 -30 34 -16 C35 -4 18 0 2.5 -0.5Z" fill="url(#sD)"/><path d="M2.5 1 C15 2 27 11 22 20 C17 27 6 18 2.5 5Z" fill="url(#sD)"/><rect x="-3.2" y="-13" width="6.4" height="27" rx="3.2" fill="#2B4E8C"/></g></svg></div>
+    <div class="nav">
+      <a href="./" aria-label="PRODLab, página inicial"><svg viewBox="-12 4 364 104" role="img" aria-label="PRODLab"><defs><linearGradient id="aE" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7DB0F5"/><stop offset="1" stop-color="#2B57A0"/></linearGradient><linearGradient id="aD" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7FEADF"/><stop offset="1" stop-color="#14928A"/></linearGradient></defs><g fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(-16 0)"><path d="M14 98V44"/><circle cx="34" cy="64" r="20"/><path d="M68 84V62a20 20 0 0 1 20-20"/></g><g transform="translate(16 0)"><circle cx="164" cy="64" r="20"/><path d="M184 84V24a10 10 0 0 1 20 0v60"/><circle cx="242" cy="64" r="20"/><path d="M262 44v40"/><path d="M284 14v70"/><circle cx="304" cy="64" r="20"/></g></g><g transform="translate(116 65) scale(.95)"><path d="M-2.5 -3 C-11 -26 -33 -30 -34 -16 C-35 -4 -18 0 -2.5 -0.5Z" fill="url(#aE)"/><path d="M-2.5 1 C-15 2 -27 11 -22 20 C-17 27 -6 18 -2.5 5Z" fill="url(#aE)"/><path d="M2.5 -3 C11 -26 33 -30 34 -16 C35 -4 18 0 2.5 -0.5Z" fill="url(#aD)"/><path d="M2.5 1 C15 2 27 11 22 20 C17 27 6 18 2.5 5Z" fill="url(#aD)"/><rect x="-3.2" y="-13" width="6.4" height="27" rx="3.2" fill="#2B4E8C"/></g></svg></a>
+      <nav class="dir" aria-label="Equipe"><a class="equipe" href="intern/painel.html">Área da equipe</a></nav>
+    </div>
+    <div class="rodape-abertura">
+      <p>Laboratório de Produção · FCTE · Universidade de Brasília</p>
+      <a class="btn entrar" href="#conteudo">Conhecer o PRODLab <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+    </div>
+  </header>
+  <svg class="onda" viewBox="0 0 1440 70" preserveAspectRatio="none" aria-hidden="true"><path d="M0 30 C 360 80, 1080 -15, 1440 38 L1440 70 L0 70Z" fill="#F2F6FC"/></svg>
+
+  <main id="conteudo" tabindex="-1">
+    <section class="intro" aria-labelledby="tit">
+      <div>
+        <h1 id="tit">Gestão que ajuda o pequeno negócio a crescer</h1>
+        <p class="lead">Estudantes e professores da UnB diagnosticam a gestão do seu negócio e entregam um plano de ação, sem custo para o empreendedor.</p>
+        <div class="botoes">
+          <a class="btn" href="responder/">Responder o questionário</a>
+          <button class="btn cont" type="button" id="btnMais" aria-expanded="false" aria-controls="mais">Saiba mais <svg class="seta" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
+      </div>
+      <ol class="linha" aria-label="Como funciona">
+        <li><span class="n" aria-hidden="true">1</span><b>Questionário</b><span class="t">O dono responde algumas perguntas sobre a gestão do restaurante, pelo celular.</span></li>
+        <li><span class="n" aria-hidden="true">2</span><b>Visita</b><span class="t">A equipe conversa com o responsável e observa a rotina do restaurante.</span></li>
+        <li><span class="n" aria-hidden="true">3</span><b>Diagnóstico</b><span class="t">O restaurante recebe um relatório com os pontos fortes, os pontos de atenção e um plano de ação.</span></li>
+      </ol>
+    </section>
+
+    <section class="mais" id="mais" aria-labelledby="titMais" hidden>
+      <div><div class="in">
+        <div class="tag">Saiba mais</div>
+        <h2 id="titMais">Perguntas que os empreendedores fazem</h2>
+        <div class="grade">
+          <div><h3>O que é o PRODLab?</h3><p>É o Laboratório de Produção da Faculdade de Ciências e Tecnologias em Engenharia (FCTE) da UnB, no Gama. Estudantes, orientados por professores, aplicam a engenharia de produção em negócios reais.</p></div>
+          <div><h3>Quanto custa?</h3><p>Nada. O diagnóstico e o plano de ação não têm custo para o empreendedor.</p></div>
+          <div><h3>O que é avaliado?</h3><p>24 práticas de gestão, em 8 áreas:</p>
+            <ul class="areas"><li>Direção e planejamento</li><li>Cardápio e custos</li><li>Compras e estoque</li><li>Produção e higiene</li><li>Vendas e pedidos</li><li>Atendimento</li><li>Pessoas e estrutura</li><li>Números e melhorias</li></ul></div>
+          <div><h3>O que o restaurante recebe?</h3><p>Um relatório com o nível de gestão de cada área, os pontos fortes, os pontos de atenção e um plano de ação com o que fazer primeiro.</p></div>
+          <div><h3>É uma fiscalização?</h3><p>Não. É uma conversa e uma observação da rotina, para ajudar o negócio. Não substitui vigilância sanitária nem auditoria.</p></div>
+          <div><h3>E os meus dados?</h3><p>São usados só para fins acadêmicos, com a sua autorização. Nas análises da pesquisa, o nome do restaurante não aparece.</p></div>
+        </div>
+        <button class="btn cont fechar" type="button" id="btnMenos" aria-controls="mais">Ver menos <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" style="transform:rotate(180deg)"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div></div>
+    </section>
+
+    <section class="faixa" aria-labelledby="titProj">
+      <div class="proj"><div style="flex:1"><div class="tag">Projeto 2026</div><h2 id="titProj">Gestão de restaurantes no Gama</h2><p>Diagnóstico da gestão e plano de ação para restaurantes da região.</p></div>
+        <a class="btn" href="responder/">Participar</a></div>
+    </section>
+  </main>
+
+  <footer class="rod">
+    <p><b>PRODLab · Laboratório de Produção · FCTE/UnB</b></p>
+    <p>Faculdade de Ciências e Tecnologias em Engenharia · Universidade de Brasília · Gama, DF</p>
+  </footer>
+
+  <script>
+    (function () {
+      var mais = document.getElementById('mais'), abrir = document.getElementById('btnMais'), fechar = document.getElementById('btnMenos');
+      function mudar(aberto) {
+        abrir.setAttribute('aria-expanded', String(aberto));
+        abrir.firstChild.nodeValue = aberto ? 'Ver menos ' : 'Saiba mais ';
+        if (aberto) {
+          mais.hidden = false;
+          requestAnimationFrame(function () { requestAnimationFrame(function () { mais.classList.add('aberto'); }); });
+          setTimeout(function () { mais.scrollIntoView({ block: 'start' }); document.getElementById('titMais').setAttribute('tabindex', '-1'); document.getElementById('titMais').focus({ preventScroll: true }); }, 250);
+        } else {
+          mais.classList.remove('aberto');
+          setTimeout(function () { mais.hidden = true; }, 420);
+          document.getElementById('conteudo').scrollIntoView({ block: 'start' });
+          abrir.focus({ preventScroll: true });
+        }
+      }
+      abrir.addEventListener('click', function () { mudar(abrir.getAttribute('aria-expanded') !== 'true'); });
+      fechar.addEventListener('click', function () { mudar(false); });
+    })();
+  </script>
+</body>
+</html>

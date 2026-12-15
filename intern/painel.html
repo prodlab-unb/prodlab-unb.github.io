@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <title>Painel • PRODLab</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+  <!-- Configuração local (não versionada). No site publicado, o GitHub Actions gera este arquivo. -->
+  <script src="../config.js" onerror="void 0"></script>
+  <link rel="stylesheet" href="painel.css" />
+</head>
+<body>
+  <a href="#app" class="pular">Pular para o conteúdo</a>
+  <div id="app" tabindex="-1"></div>
+  <div id="pdfRender" aria-hidden="true"></div>
+  <div id="toast" role="status" aria-live="polite" hidden></div>
+  <div id="tip" role="tooltip" hidden></div>
+  <script type="module" src="../src/ui/painel.js"></script>
+</body>
+</html>

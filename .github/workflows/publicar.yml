@@ -1,0 +1,56 @@
+# Publica o site no GitHub Pages a cada push na branch main.
+# Precisa de dois "secrets" no repositório (Settings → Secrets and variables → Actions):
+#   SUPABASE_URL e SUPABASE_ANON_KEY
+# A chave do Gemini NÃO é publicada: a IA roda na Edge Function do Supabase (supabase/functions/gerar-minuta).
+name: Publicar site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  montar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Testar o motor de cálculo
+        run: node tests/engine.test.mjs
+
+      - name: Montar a pasta do site
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          mkdir -p _site
+          cp -r index.html intern public responder site src _site/
+          touch _site/.nojekyll
+          node -e "require('fs').writeFileSync('_site/config.js', 'window.APP_CONFIG = ' + JSON.stringify({SUPABASE_URL: process.env.SUPABASE_URL || '', SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY || ''}) + ';\n')"
+          test -n "$SUPABASE_URL" || echo "::warning::Secret SUPABASE_URL não definido: o formulário não vai conseguir enviar."
+
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  # Publicar num job separado: o GitHub às vezes ainda não "enxerga" o pacote
+  # se a publicação roda logo em seguida, no mesmo job.
+  publicar:
+    needs: montar
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

@@ -1,0 +1,14 @@
+{
+  "name": "prodlab",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Diagnóstico de gestão de restaurantes (MM-Rest / IDM-Rest / ROAD-Rest) — ProdLab/UnB",
+  "scripts": {
+    "dev": "vite --open /intern/painel.html",
+    "test": "node tests/engine.test.mjs"
+  },
+  "devDependencies": {
+    "vite": "^5.3.4"
+  }
+}

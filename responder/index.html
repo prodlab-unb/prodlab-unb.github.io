@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#081326">
+  <meta name="robots" content="noindex">
+  <title>Autoavaliação • PRODLab UnB</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../config.js" onerror="void 0"></script>
+  <style>
+    :root{
+      --navy:#081326; --navy2:#0E1D38; --azul:#1E3F73; --azul-m:#2C5AA0; --azul-c:#EAF1FC;
+      --teal:#0E6E68; --teal-c:#E3F6F4; --txt:#0B1220; --sub:#0B1220; --borda:#B9CCE8;
+      --erro:#B42318; --foco:#F2B705; --fs:1.0625rem;
+    }
+    html.letra-grande{ --fs:1.25rem; }
+    @media (min-width:900px){
+      :root{ --fs:1.2rem; } html.letra-grande{ --fs:1.38rem; }
+      .topo, main{ max-width:46rem !important; } .barra{ max-width:44rem !important; }
+      .apoio, .it{ max-width:32rem !important; }
+    }
+    *{ box-sizing:border-box; }
+    body{ margin:0; min-height:100dvh; display:flex; flex-direction:column; font-family:Arial,"Helvetica Neue",Helvetica,system-ui,sans-serif; font-size:var(--fs); line-height:1.45; color:var(--txt); background:#F2F6FC; -webkit-tap-highlight-color:transparent; }
+    :focus-visible{ outline:3px solid var(--foco); outline-offset:3px; border-radius:.4rem; }
+    .sr-only{ position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+    button{ font:inherit; color:inherit; }
+
+    /* Topo */
+    header{ background:#F2F6FC; position:sticky; top:0; z-index:5; }
+    .topo{ max-width:36rem; margin:0 auto; padding:.7rem 1rem; display:flex; align-items:center; justify-content:space-between; gap:1rem; }
+    .marca{ display:block; height:30px; width:auto; }
+    .btn-letra{ background:#fff; color:var(--azul); border:1.5px solid var(--borda); border-radius:1.2rem; padding:0 .7rem; min-height:40px; min-width:44px; font-size:.95rem; font-weight:700; cursor:pointer; }
+    .btn-letra[aria-pressed="true"]{ background:var(--azul); color:#fff; border-color:var(--azul); }
+    .barra{ max-width:34rem; height:6px; margin:0 auto; background:#DCE7F7; border-radius:4px; overflow:hidden; }
+    @media (max-width:36rem){ .barra{ margin:0 1rem; } }
+    .barra > span{ display:block; height:100%; width:0; border-radius:4px; background:linear-gradient(90deg,#4F86D6,#2EC4B6); transition:width .35s ease; }
+
+    main{ flex:1; width:100%; max-width:36rem; margin:0 auto; padding:1.25rem 1rem 1rem; display:flex; flex-direction:column; }
+    #tela{ flex:1; display:flex; flex-direction:column; }
+    #tela:focus{ outline:none; }
+    .entrar{ animation:entrar .28s ease both; }
+    .voltar-anim{ animation:entrarVolta .28s ease both; }
+    @keyframes entrar{ from{ opacity:0; transform:translateX(24px);} to{ opacity:1; transform:none; } }
+    @keyframes entrarVolta{ from{ opacity:0; transform:translateX(-24px);} to{ opacity:1; transform:none; } }
+
+    h1{ font-size:1.5em; line-height:1.22; margin:.25rem 0 .6rem; color:var(--navy); letter-spacing:-.01em; }
+    p{ margin:.4rem 0; }
+    .sub{ color:var(--sub); }
+
+    /* Pergunta */
+    .meta{ display:flex; justify-content:flex-end; align-items:center; gap:.5rem; margin-bottom:.4rem; }
+    .contagem{ font-size:.95em; font-weight:700; color:var(--azul); font-variant-numeric:tabular-nums; }
+    fieldset{ border:0; padding:0; margin:0; min-width:0; }
+    legend{ padding:0; width:100%; }
+    .pergunta{ letter-spacing:0; font-size:1.32em; font-weight:700; line-height:1.3; color:var(--navy); margin:.2rem 0 1.1rem; }
+    .opcoes{ display:flex; flex-direction:column; gap:.6rem; }
+    .opcao{ position:relative; display:flex; align-items:center; gap:.85rem; padding:.85rem 1rem; min-height:60px; background:#fff; border:2px solid var(--borda); border-radius:1.4rem; cursor:pointer; transition:border-color .15s, background .15s, transform .1s; }
+    .opcao:active{ transform:scale(.985); }
+    .opcao input{ position:absolute; opacity:0; width:1px; height:1px; }
+    .opcao .r{ flex:1; display:block; font-weight:700; }
+    .opcao:hover{ border-color:#6F95D0; }
+    .opcao:has(input:checked){ border-color:var(--azul); background:#fff; box-shadow:0 0 0 1px var(--azul); }
+    .opcao .radio{ flex:none; width:1.45rem; height:1.45rem; border-radius:50%; border:2px solid #5B7BB0; background:#fff; transition:border-color .15s, box-shadow .15s; }
+    .opcao:has(input:checked) .radio{ border-color:var(--azul); background:var(--azul); box-shadow:inset 0 0 0 4px #fff; }
+    .opcao:has(input:focus-visible){ outline:3px solid var(--foco); outline-offset:2px; }
+    
+
+    /* Navegação */
+    .nav{ display:flex; justify-content:space-between; align-items:center; gap:.75rem; padding-top:1rem; margin-top:auto; }
+    .btn{ border-radius:1.6rem; padding:.85rem 1.4rem; min-height:54px; font-weight:700; cursor:pointer; border:2px solid var(--azul); }
+    .btn-p{ background:var(--azul); color:#fff; }
+    .btn-p:hover{ background:#163259; }
+    .btn-p[disabled]{ background:#DCE7F7; border-color:#DCE7F7; color:#1E3F73; cursor:not-allowed; }
+    .btn-s{ background:transparent; color:var(--azul); border-color:transparent; padding-left:.4rem; padding-right:.4rem; }
+    .largo{ width:100%; }
+
+    /* Início e fim */
+    .inicio{ flex:1; display:flex; flex-direction:column; text-align:center; padding:0 0 1rem; }
+    .bloco-inicio{ flex:1; display:flex; flex-direction:column; justify-content:center; padding:1rem 0 1.5rem; }
+    .marca-grande{ display:block; width:min(78%,300px); height:auto; margin:0 auto 1.8rem; }
+    .chamada{ font-size:1.75em; line-height:1.2; margin:0 0 .8rem; }
+    .apoio{ color:var(--txt); margin:0 auto; max-width:24rem; }
+    .inicio .campo{ text-align:left; }
+    .btn-iniciar{ align-self:center; font-size:1.3em; letter-spacing:.01em; min-width:13rem; min-height:62px; padding:.9rem 2.6rem; border-radius:2rem; }
+    .logo-unb{ display:none; height:34px; width:auto; }
+    body.na-inicio .marca{ display:none; }
+    body.na-inicio .logo-unb{ display:block; }
+    body.na-inicio .topo{ padding-top:1rem; }
+    body.na-inicio .barra{ display:none; }
+    .campo{ margin:.9rem 0; }
+    .campo label{ display:block; font-weight:700; margin-bottom:.3rem; }
+    .campo .opc{ font-weight:400; color:var(--sub); }
+    input[type=text], input[type=tel], textarea{ width:100%; font:inherit; padding:.8rem .9rem; min-height:52px; border:2px solid var(--borda); border-radius:1.2rem; background:#fff; color:var(--txt); }
+    input[type=text]:focus, input[type=tel]:focus, textarea:focus{ border-color:var(--azul); outline:none; box-shadow:0 0 0 3px rgba(242,183,5,.6); }
+    [aria-invalid="true"]{ border-color:var(--erro) !important; }
+    .erro{ color:var(--erro); font-weight:700; margin:.3rem 0 0; }
+    .check{ display:flex; gap:.75rem; align-items:flex-start; background:#fff; border:2px solid var(--borda); border-radius:1.4rem; padding:.9rem 1.1rem; cursor:pointer; }
+    .check input{ width:1.4rem; height:1.4rem; flex:none; margin-top:.1rem; accent-color:var(--azul); }
+    .resumo{ display:flex; align-items:center; gap:.75rem; background:#fff; border-radius:1.4rem; padding:.9rem 1.1rem; border:2px solid var(--borda); margin:.6rem 0 1rem; }
+    .resumo .ok{ flex:none; width:2.4rem; height:2.4rem; border-radius:50%; display:grid; place-items:center; background:var(--teal-c); color:var(--teal); font-weight:700; }
+    .faltam{ margin-top:.8rem; background:#fff; border:2px solid var(--azul); color:var(--azul); border-radius:1.6rem; padding:.6rem 1.3rem; cursor:pointer; font-weight:700; min-height:48px; }
+    ::placeholder{ color:#3D5A8A; opacity:1; }
+    .isca{ position:absolute; left:-5000px; }
+    .feito{ flex:1; display:flex; flex-direction:column; justify-content:center; text-align:center; padding:2rem 0; }
+    .fim-topo{ text-align:center; margin:.4rem 0 1.2rem; }
+    .selo{ display:grid; place-items:center; width:3rem; height:3rem; margin:0 auto .5rem; border-radius:50%; background:var(--teal-c); }
+    .selo.grande{ width:4.6rem; height:4.6rem; margin-bottom:1rem; }
+    .it{ margin:0 auto; max-width:24rem; }
+    footer{ text-align:center; color:var(--azul); font-size:.8em; padding:.5rem 1rem calc(1rem + env(safe-area-inset-bottom)); }
+    @media (prefers-reduced-motion:reduce){ *,*::before{ animation:none !important; transition:none !important; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="topo">
+      <svg class="marca" viewBox="-12 4 364 104" role="img" aria-label="PRODLab">
+        <defs>
+          <linearGradient id="asaE" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7DB0F5"/><stop offset="1" stop-color="#2B57A0"/></linearGradient>
+          <linearGradient id="asaD" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7FEADF"/><stop offset="1" stop-color="#14928A"/></linearGradient>
+          <linearGradient id="corpo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3D63A8"/><stop offset="1" stop-color="#14264A"/></linearGradient>
+        </defs>
+        <g fill="none" stroke="#081326" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+          <g transform="translate(-16 0)"><path d="M14 98V44"/><circle cx="34" cy="64" r="20"/><path d="M68 84V62a20 20 0 0 1 20-20"/></g>
+          <g transform="translate(16 0)"><circle cx="164" cy="64" r="20"/><path d="M184 84V24a10 10 0 0 1 20 0v60"/><circle cx="242" cy="64" r="20"/><path d="M262 44v40"/><path d="M284 14v70"/><circle cx="304" cy="64" r="20"/></g>
+        </g>
+        <!-- borboleta no lugar do "o" (centro 120,62) -->
+        <g transform="translate(116 65) scale(.95)">
+          <path d="M-2.5 -3 C-11 -26 -33 -30 -34 -16 C-35 -4 -18 0 -2.5 -0.5Z" fill="url(#asaE)"/>
+          <path d="M-2.5 1 C-15 2 -27 11 -22 20 C-17 27 -6 18 -2.5 5Z" fill="url(#asaE)"/>
+          <path d="M2.5 -3 C11 -26 33 -30 34 -16 C35 -4 18 0 2.5 -0.5Z" fill="url(#asaD)"/>
+          <path d="M2.5 1 C15 2 27 11 22 20 C17 27 6 18 2.5 5Z" fill="url(#asaD)"/>
+          <rect x="-3.2" y="-13" width="6.4" height="27" rx="3.2" fill="url(#corpo)"/><rect x="-0.8" y="-10" width="1.6" height="16" rx=".8" fill="#9CC0F5" opacity=".8"/>
+          <path d="M-1 -12 C-3 -19 -7 -23 -10 -25 M1 -12 C3 -19 7 -23 10 -25" stroke="#7FA6E0" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+        </g>
+      </svg>
+      <img class="logo-unb" src="unb-dex.png" alt="Universidade de Brasília, Decanato de Extensão" width="180" height="34">
+      <button type="button" class="btn-letra" id="btnLetra" aria-pressed="false" aria-label="Letra maior">A+</button>
+    </div>
+    <div class="barra" aria-hidden="true"><span id="barra"></span></div>
+  </header>
+
+  <main>
+    <div id="vivo" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+    <div id="tela" tabindex="-1"></div>
+  </main>
+  <footer>PRODLab · Universidade de Brasília</footer>
+
+  <script type="module">
+    import CFG from '../src/config/mmiRestData.js';
+    import SIMPLES from '../src/config/autoavaliacaoSimples.js';
+
+    const CHAVE = 'prodlab_autoavaliacao_v3';
+    const P = CFG.praticas; const T = P.length;
+    const params = new URLSearchParams(location.search);
+    const $ = (s) => document.querySelector(s);
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const reduzir = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // ---------- Estado salvo neste aparelho ----------
+    const novo = () => ({ tela: 'inicio', i: 0, ident: { nome: params.get('r') || '', regiao: params.get('regiao') || '', respondente: '', contato: '' }, notas: {}, ref: params.get('ref') || '', consentimento: false, comentario: '', enviado: false });
+    let st; try { st = JSON.parse(localStorage.getItem(CHAVE)) || novo(); } catch { st = novo(); }
+    if (params.get('ref') && st.ref !== params.get('ref')) st = novo();   // link de outro restaurante
+    const salvar = () => { try { localStorage.setItem(CHAVE, JSON.stringify(st)); } catch {} };
+    const feitas = () => P.filter((p) => st.notas[p.id] !== undefined).length;
+    const falar = (t) => { const v = $('#vivo'); v.textContent = ''; setTimeout(() => (v.textContent = t), 60); };
+
+    // ---------- Letra maior ----------
+    const bl = $('#btnLetra');
+    const letra = (on) => { document.documentElement.classList.toggle('letra-grande', on); bl.setAttribute('aria-pressed', String(on)); };
+    letra(localStorage.getItem('prodlab_letra') === '1');
+    bl.onclick = () => { const on = bl.getAttribute('aria-pressed') !== 'true'; letra(on); localStorage.setItem('prodlab_letra', on ? '1' : '0'); };
+
+    // ---------- Navegação ----------
+    function ir(tela, i = st.i, dir = 1) {
+      st.tela = tela; st.i = i; salvar(); render(dir);
+      window.scrollTo(0, 0);
+      const alvo = $('#tela h1') || $('#tela');
+      alvo.setAttribute('tabindex', '-1'); alvo.focus({ preventScroll: true });
+    }
+    function render(dir = 1) {
+      const t = $('#tela');
+      $('#barra').style.width = (st.enviado ? 100 : (feitas() / T) * 100) + '%';
+      document.body.classList.toggle('na-inicio', !st.enviado && st.tela === 'inicio');
+      if (st.enviado) t.innerHTML = telaFeito();
+      else if (st.tela === 'inicio') t.innerHTML = telaInicio();
+      else if (st.tela === 'fim') t.innerHTML = telaFim();
+      else t.innerHTML = telaPergunta(st.i);
+      t.className = reduzir ? '' : (dir < 0 ? 'voltar-anim' : 'entrar');
+      document.title = (st.tela === 'pergunta' && !st.enviado ? `Pergunta ${st.i + 1} de ${T}` : 'Autoavaliação') + ' • PRODLab UnB';
+    }
+
+    const MARCA_GRANDE = `<svg class="marca-grande" viewBox="-12 4 364 104" role="img" aria-label="PRODLab"> <defs> <linearGradient id="asaE2" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7DB0F5"/><stop offset="1" stop-color="#2B57A0"/></linearGradient> <linearGradient id="asaD2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7FEADF"/><stop offset="1" stop-color="#14928A"/></linearGradient> <linearGradient id="corpo2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3D63A8"/><stop offset="1" stop-color="#14264A"/></linearGradient> </defs> <g fill="none" stroke="#081326" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"> <g transform="translate(-16 0)"><path d="M14 98V44"/><circle cx="34" cy="64" r="20"/><path d="M68 84V62a20 20 0 0 1 20-20"/></g> <g transform="translate(16 0)"><circle cx="164" cy="64" r="20"/><path d="M184 84V24a10 10 0 0 1 20 0v60"/><circle cx="242" cy="64" r="20"/><path d="M262 44v40"/><path d="M284 14v70"/><circle cx="304" cy="64" r="20"/></g> </g> <g transform="translate(116 65) scale(.95)"> <path d="M-2.5 -3 C-11 -26 -33 -30 -34 -16 C-35 -4 -18 0 -2.5 -0.5Z" fill="url(#asaE2)"/> <path d="M-2.5 1 C-15 2 -27 11 -22 20 C-17 27 -6 18 -2.5 5Z" fill="url(#asaE2)"/> <path d="M2.5 -3 C11 -26 33 -30 34 -16 C35 -4 18 0 2.5 -0.5Z" fill="url(#asaD2)"/> <path d="M2.5 1 C15 2 27 11 22 20 C17 27 6 18 2.5 5Z" fill="url(#asaD2)"/> <rect x="-3.2" y="-13" width="6.4" height="27" rx="3.2" fill="url(#corpo2)"/><rect x="-0.8" y="-10" width="1.6" height="16" rx=".8" fill="#9CC0F5" opacity=".9"/> <path d="M-1 -12 C-3 -19 -7 -23 -10 -25 M1 -12 C3 -19 7 -23 10 -25" stroke="#7FA6E0" stroke-width="1.6" fill="none" stroke-linecap="round"/> </g> </svg>`;
+    function telaInicio() {
+      const n = feitas();
+      return `<form id="fInicio" class="inicio" novalidate>
+          <div class="bloco-inicio">
+          ${MARCA_GRANDE}
+          <h1 class="chamada">Como está a gestão do seu restaurante hoje?</h1>
+          <p class="apoio"><em>Responda e receba da UnB um diagnóstico gratuito, com os próximos passos para o seu restaurante crescer.</em></p>
+          </div>
+          <button class="btn btn-p btn-iniciar">${n ? 'Continuar de onde parei' : 'Iniciar'}</button>
+        </form>`;
+    }
+
+    function telaPergunta(i) {
+      const p = P[i]; const atual = st.notas[p.id]; const simp = SIMPLES[p.id];
+      return `<form id="fPerg" novalidate style="display:flex;flex-direction:column;flex:1">
+        <fieldset>
+          <legend>
+            <span class="meta"><span class="contagem">${i + 1} de ${T}</span></span>
+            <h1 class="pergunta">${esc(simp.pergunta)}</h1>
+          </legend>
+          <div class="opcoes">
+            ${['0', '1', '2', '3'].map((v) => `
+              <label class="opcao"><input type="radio" name="nota" value="${v}" ${String(atual) === v ? 'checked' : ''}>
+                <span class="radio" aria-hidden="true"></span><span class="r">${esc(simp.opcoes[v])}</span></label>`).join('')}
+            <label class="opcao"><input type="radio" name="nota" value="N/A" ${atual === 'N/A' ? 'checked' : ''}>
+              <span class="radio" aria-hidden="true"></span><span class="r">Não sei / não se aplica</span></label>
+          </div>
+        </fieldset>
+        <div class="nav">
+          <button type="button" class="btn btn-s" id="btnVoltar">‹ Voltar</button>
+          <button class="btn btn-p" id="btnProx" ${atual === undefined ? 'disabled' : ''}>${i === T - 1 ? 'Concluir' : 'Próxima ›'}</button>
+        </div>
+      </form>`;
+    }
+
+    function telaFim() {
+      const n = feitas(); const falta = P.findIndex((p) => st.notas[p.id] === undefined);
+      const tudo = n === T;
+      return `<form id="fFim" novalidate>
+        <div class="fim-topo">
+          ${tudo ? '<span class="selo" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 28 28"><path d="M7 14.5l4.5 4.5L21 9.5" fill="none" stroke="#0E6E68" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>' : ''}
+          <h1>${tudo ? 'Tudo respondido!' : 'Quase lá!'}</h1>
+          <p class="it">${tudo ? '<em>Só falta autorizar e enviar.</em>' : `<em>Ainda tem pergunta sem resposta.</em><br><button type="button" class="faltam" data-perg="${falta}">Continuar respondendo</button>`}</p>
+        </div>
+        <div class="campo"><label for="nome">Nome do restaurante</label><input type="text" id="nome" autocomplete="organization" value="${esc(st.ident.nome)}" aria-describedby="nome-erro"><p class="erro" id="nome-erro" hidden>Escreva o nome do restaurante.</p></div>
+        <div class="campo"><label for="regiao">Cidade ou região</label><input type="text" id="regiao" autocomplete="address-level2" value="${esc(st.ident.regiao)}"></div>
+        <div class="campo"><label for="respondente">Seu nome <span class="opc">(opcional)</span></label><input type="text" id="respondente" autocomplete="name" value="${esc(st.ident.respondente)}"></div>
+        <div class="campo"><label for="contato">WhatsApp <span class="opc">(opcional)</span></label><input type="tel" id="contato" autocomplete="tel" inputmode="tel" value="${esc(st.ident.contato)}"></div>
+        <div class="campo"><label for="comentario">Comentário <span class="opc">(opcional)</span></label><textarea id="comentario" rows="3" placeholder="Algo que você queira contar para a equipe">${esc(st.comentario)}</textarea></div>
+        <div class="isca" aria-hidden="true"><input type="text" id="site" tabindex="-1" autocomplete="off"></div>
+        <label class="check"><input type="checkbox" id="consentimento" ${st.consentimento ? 'checked' : ''} aria-describedby="consentimento-erro">
+          <span>Autorizo o PRODLab/UnB a usar estas respostas em diagnóstico, ensino e pesquisa. O nome do restaurante não será divulgado.</span></label>
+        <p class="erro" id="consentimento-erro" hidden>Marque a autorização para enviar.</p>
+        <p class="erro" id="envio-erro" role="alert"></p>
+        <div class="nav"><button type="button" class="btn btn-s" id="btnVoltar">‹ Voltar</button><button class="btn btn-p" id="btnEnviar" ${tudo ? '' : 'disabled'}>Enviar</button></div>
+      </form>`;
+    }
+
+    function telaFeito() {
+      return `<div class="feito">
+        <span class="selo grande" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 28 28"><path d="M7 14.5l4.5 4.5L21 9.5" fill="none" stroke="#0E6E68" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <h1>Obrigada! Recebemos suas respostas.</h1>
+        <p class="it"><em>Em breve a equipe do PRODLab entra em contato com o diagnóstico do seu restaurante.</em></p>
+      </div>`;
+    }
+
+
+    // ---------- Eventos ----------
+    let viaToque = false;
+    document.addEventListener('pointerdown', (e) => { viaToque = !!e.target.closest('.opcao'); });
+    document.addEventListener('keydown', () => { viaToque = false; });
+
+    let tAvanco;
+    document.addEventListener('change', (e) => {
+      const el = e.target;
+      if (el.name === 'nota') {
+        const p = P[st.i]; st.notas[p.id] = el.value === 'N/A' ? 'N/A' : Number(el.value); salvar();
+        $('#btnProx').disabled = false; $('#barra').style.width = (feitas() / T) * 100 + '%';
+        clearTimeout(tAvanco);
+        if (viaToque) tAvanco = setTimeout(proxima, reduzir ? 120 : 380);   // toque: avança sozinho; teclado: usa o botão
+        return;
+      }
+      guardar();
+    });
+    document.addEventListener('input', (e) => { if (e.target.matches('input[type=text],input[type=tel],textarea')) { e.target.removeAttribute('aria-invalid'); guardar(); } });
+
+    function guardar() {
+      ['nome', 'regiao', 'respondente', 'contato'].forEach((k) => { const el = document.getElementById(k); if (el) st.ident[k] = el.value.trim(); });
+      const c = $('#comentario'); if (c) st.comentario = c.value;
+      const ck = $('#consentimento'); if (ck) { st.consentimento = ck.checked; $('#consentimento-erro').hidden = true; }
+      salvar();
+    }
+    function proxima() {
+      if (st.tela !== 'pergunta') return;
+      if (st.i < T - 1) { ir('pergunta', st.i + 1); falar(`Pergunta ${st.i + 1} de ${T}`); }
+      else ir('fim');
+    }
+
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.id === 'btnVoltar') { e.preventDefault(); clearTimeout(tAvanco); guardar(); return st.tela === 'fim' ? ir('pergunta', T - 1, -1) : st.i > 0 ? ir('pergunta', st.i - 1, -1) : ir('inicio', 0, -1); }
+      if (b.dataset.perg !== undefined) return ir('pergunta', Number(b.dataset.perg));
+    });
+
+    document.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const f = e.target;
+      if (f.id === 'fInicio') {
+        guardar();
+        const primeira = P.findIndex((p) => st.notas[p.id] === undefined);
+        return primeira === -1 ? ir('fim') : ir('pergunta', primeira);
+      }
+      if (f.id === 'fPerg') { clearTimeout(tAvanco); return proxima(); }
+      if (f.id === 'fFim') {
+        guardar();
+        if (!st.ident.nome) { const n = $('#nome'); n.setAttribute('aria-invalid', 'true'); $('#nome-erro').hidden = false; n.focus(); return; }
+        if (!st.consentimento) { $('#consentimento-erro').hidden = false; $('#consentimento').focus(); return; }
+        if ($('#site').value) { st.enviado = true; salvar(); return render(); }
+        return enviar();
+      }
+    });
+
+    async function enviar() {
+      const btn = $('#btnEnviar'); btn.disabled = true; btn.textContent = 'Enviando…'; $('#envio-erro').textContent = '';
+      const respostas = {};
+      P.forEach((p) => { respostas[p.id] = { nota: st.notas[p.id] }; });
+      respostas._respondente = { nota: null, texto: st.ident.respondente };
+      respostas._contato = { nota: null, texto: st.ident.contato };
+      respostas._comentario = { nota: null, texto: st.comentario };
+      respostas._ref = { nota: null, texto: st.ref };
+      respostas._versao = { nota: null, texto: 'formulario-v3' };
+      const linha = { nome_restaurante: st.ident.nome, regiao: st.ident.regiao, respostas, origem: 'autoavaliacao' };
+      try {
+        const cfg = window.APP_CONFIG || {};
+        const url = (cfg.SUPABASE_URL || '').split('/rest/v1')[0].replace(/\/+$/, '');
+        if (!window.supabase || !url || !cfg.SUPABASE_ANON_KEY) throw new Error('servidor não configurado');
+        const cliente = window.supabase.createClient(url, cfg.SUPABASE_ANON_KEY, { auth: { persistSession: false } });
+        const { error } = await cliente.from('diagnosticos').insert([linha]);
+        if (error) throw error;
+        st.enviado = true; st.enviadoEm = new Date().toISOString(); salvar(); render();
+        const h = $('#tela h1'); h.setAttribute('tabindex', '-1'); h.focus();
+      } catch (err) {
+        console.error(err);
+        btn.disabled = false; btn.textContent = 'Tentar de novo';
+        $('#envio-erro').textContent = 'Não deu para enviar agora (internet ou servidor). Suas respostas continuam salvas neste celular. Tente de novo em alguns minutos.';
+      }
+    }
+
+    render();
+  </script>
+</body>
+</html>

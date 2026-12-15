@@ -1,0 +1,40 @@
+{
+  "restaurante": {
+    "nomeFantasia": "Bistrô Teste Asa Norte",
+    "dataVisita": "2026-09-19",
+    "avaliador": "Extensionista ProdLab"
+  },
+  "respostas": {
+    "A1.1": { "nota": 2, "impacto": 2, "tipoEvidencia": "ENT" },
+    "A1.2": { "nota": 2, "impacto": 2, "tipoEvidencia": "ENT" },
+    "A1.3": { "nota": 2, "impacto": 3, "tipoEvidencia": "DOC" },
+
+    "A2.1": { "nota": 3, "impacto": 2, "tipoEvidencia": "DOC" },
+    "A2.2": { "nota": 3, "impacto": 3, "tipoEvidencia": "DOC" },
+    "A2.3": { "nota": 3, "impacto": 3, "tipoEvidencia": "DOC" },
+
+    "A3.1": { "nota": 1, "impacto": 2, "tipoEvidencia": "OBS" },
+    "A3.2": { "nota": 0, "impacto": 3, "tipoEvidencia": "OBS" },
+    "A3.3": { "nota": 1, "impacto": 3, "tipoEvidencia": "OBS" },
+
+    "A4.1": { "nota": 2, "impacto": 2, "tipoEvidencia": "OBS" },
+    "A4.2": { "nota": 2, "impacto": 3, "tipoEvidencia": "ENT" },
+    "A4.3": { "nota": 1, "impacto": 3, "tipoEvidencia": "OBS" },
+
+    "A5.1": { "nota": 1, "impacto": 2, "tipoEvidencia": "SIS" },
+    "A5.2": { "nota": 1, "impacto": 2, "tipoEvidencia": "SIS" },
+    "A5.3": { "nota": 1, "impacto": 3, "tipoEvidencia": "OBS" },
+
+    "A6.1": { "nota": 0, "impacto": 2, "tipoEvidencia": "ENT" },
+    "A6.2": { "nota": 0, "impacto": 3, "tipoEvidencia": "ENT" },
+    "A6.3": { "nota": 0, "impacto": 2, "tipoEvidencia": "OBS" },
+
+    "A7.1": { "nota": 1, "impacto": 3, "tipoEvidencia": "ENT" },
+    "A7.2": { "nota": 2, "impacto": 3, "tipoEvidencia": "SIS" },
+    "A7.3": { "nota": 1, "impacto": 2, "tipoEvidencia": "OBS" },
+
+    "A8.1": { "nota": 0, "impacto": 3, "tipoEvidencia": "ENT" },
+    "A8.2": { "nota": 1, "impacto": 2, "tipoEvidencia": "ENT" },
+    "A8.3": { "nota": 1, "impacto": 2, "tipoEvidencia": "DOC" }
+  }
+}
