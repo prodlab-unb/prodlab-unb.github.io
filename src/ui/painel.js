@@ -791,7 +791,7 @@ async function gerarMinuta() {
     observado: String(p.observacao || '').slice(0, 600), acaoReferencia: PRAT[p.id].acaoSugerida
   }));
   try {
-    const { data, error } = await st.supa.functions.invoke('gerar-minuta', { body: { praticas, prazos: PRAZOS } });
+    const { data, error } = await st.supa.functions.invoke('bright-handler', { body: { praticas, prazos: PRAZOS } });
     if (error) {
       let det = ''; try { det = (await error.context?.json?.())?.erro || ''; } catch { /* sem corpo */ }
       throw new Error(det || error.message);
