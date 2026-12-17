@@ -31,14 +31,25 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ erro: 'use POST' }, 405);
 
   // 1) Quem está pedindo é da equipe?
+  //    Confere o usuário direto no Supabase (a partir do token do login) e depois
+  //    procura o e-mail na tabela equipe com a chave de servidor (nunca sai daqui).
   const auth = req.headers.get('Authorization') ?? '';
-  if (!auth.startsWith('Bearer ')) return json({ erro: 'faça login no painel' }, 401);
-  const supa = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
-    global: { headers: { Authorization: auth } }
-  });
-  const { data: ehEquipe, error: errEquipe } = await supa.rpc('eh_equipe');
+  const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+  if (!token) return json({ erro: 'faça login no painel' }, 401);
+
+  const url = Deno.env.get('SUPABASE_URL')!;
+  const chaveServidor = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+  if (!chaveServidor) return json({ erro: 'chave de servidor indisponível na função' }, 500);
+  const admin = createClient(url, chaveServidor, { auth: { persistSession: false, autoRefreshToken: false } });
+
+  const { data: quem, error: errUser } = await admin.auth.getUser(token);
+  const email = (quem?.user?.email ?? '').trim().toLowerCase();
+  if (errUser || !email) return json({ erro: 'login expirado: saia e entre de novo no painel' }, 401);
+
+  const { data: membros, error: errEquipe } = await admin.from('equipe').select('email');
   if (errEquipe) return json({ erro: 'não foi possível conferir o acesso: ' + errEquipe.message }, 500);
-  if (!ehEquipe) return json({ erro: 'seu e-mail não está na tabela equipe' }, 403);
+  const ehEquipe = (membros ?? []).some((m: { email: string }) => String(m.email ?? '').trim().toLowerCase() === email);
+  if (!ehEquipe) return json({ erro: `o e-mail ${email} não está na tabela equipe` }, 403);
 
   // 2) Entrada
   const chave = Deno.env.get('GEMINI_API_KEY');
