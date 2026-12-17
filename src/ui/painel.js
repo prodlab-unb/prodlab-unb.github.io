@@ -68,7 +68,32 @@ const CAMPOS_5W2H = [
   { k: 'medir', t: 'Como saber se deu certo', d: 'indicador', tipo: 'area' }
 ];
 const ORDEM_PDF = [['porque', 'larga'], ['onde', ''], ['quem', ''], ['prazo', ''], ['como', 'larga'], ['quanto', ''], ['medir', 'dupla']];
-const acaoVazia = (extra = {}) => ({ oque: '', porque: '', onde: '', quem: '', prazo: PRAZOS[0], como: '', quanto: CUSTOS[0], medir: '', ia: false, ...extra });
+const acaoVazia = (extra = {}) => ({ oque: '', porque: '', onde: '', quem: '', prazo: PRAZOS[0], como: '', quanto: CUSTOS[0], medir: '', ia: false, autor: '', pessoas: [], ...extra });
+// Origem da ação ('ia', 'metodo' ou '' quando a equipe escreveu) e quem mexeu nela (bolinhas com a inicial).
+const euNoPainel = () => ({ nome: String(st.nome || '').trim() || String(st.sessao?.user?.email || '').split('@')[0] || 'Equipe', email: String(st.sessao?.user?.email || '') });
+function autorDe(a) {
+  if (a.autor === 'ia' || a.ia) return 'ia';
+  if (a.autor === 'metodo') return 'metodo';
+  if (!a.autor && a.pratica && PRAT[a.pratica] && a.oque === PRAT[a.pratica].acaoSugerida) return 'metodo';
+  return '';
+}
+function marcarPessoa(a) {
+  const eu = euNoPainel(); const agora = new Date().toISOString();
+  a.pessoas = Array.isArray(a.pessoas) ? a.pessoas : [];
+  const ja = a.pessoas.find((p) => (eu.email && p.email === eu.email) || (!eu.email && p.nome === eu.nome));
+  if (ja) { ja.quando = agora; ja.nome = eu.nome; return false; }
+  a.pessoas.push({ ...eu, quando: agora }); return true;
+}
+const quandoTxt = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', ' às'); };
+function htmlAutoria(a) {
+  const o = autorDe(a);
+  const origem = o === 'ia' ? '<span class="orig"><span aria-hidden="true">✦</span> Escrita pela IA</span>' : o === 'metodo' ? '<span class="orig"><span aria-hidden="true">◇</span> Escrita pelo método</span>' : '';
+  const bolas = (a.pessoas || []).map((p) => {
+    const tip = `<b>${esc(p.nome)}</b>${p.email ? '<br>' + esc(p.email) : ''}${p.quando ? '<br>última alteração em ' + esc(quandoTxt(p.quando)) : ''}`;
+    return `<span class="av-p" tabindex="0" data-tip="${esc(tip)}" aria-label="${esc(p.nome)}${p.email ? ', ' + esc(p.email) : ''}">${esc((p.nome || '?')[0].toUpperCase())}</span>`;
+  }).join('');
+  return origem + (bolas ? `<span class="bolas">${bolas}</span>` : '');
+}
 const PRAT = Object.fromEntries(CFG.praticas.map((p) => [p.id, p]));
 const PROJ = Object.fromEntries(CFG.projetos.map((p) => [p.id, p]));
 const CHAVE_RECOLHIDO = 'prodlab_lado_recolhido';
@@ -672,7 +697,7 @@ function abaPlano() {
     ${comLacuna.length ? `<div class="projs">${comLacuna.map((pj) => `<label class="chk"><input type="checkbox" data-proj="${pj.id}" ${sel.includes(pj.id) ? 'checked' : ''}><span class="box" aria-hidden="true"></span>${pj.id} · ${esc(pj.nome)}</label>`).join('')}</div>` : '<p class="sub">Sem lacunas ainda.</p>'}</section>
   <section class="card"><h2>Ações · 5W2H ${info('Cada ação responde: o quê, por quê, onde, quem, quando, como e quanto custa, mais como saber se deu certo.')}</h2>
     ${acoes.length ? acoes.map((a, i) => `<div class="acao-c">
-      <div class="acao-topo"><b>Ação ${i + 1}</b>${a.ia ? `<button type="button" class="tag-ia ${a.revisada ? 'ok' : ''}" data-revisar="${i}" aria-pressed="${!!a.revisada}" title="Clique quando tiver revisado">${a.revisada ? 'IA · revisada' : 'IA · revisar'}</button>` : ''}<button type="button" class="remover" data-remover="${i}" aria-label="Remover ação ${i + 1}">×</button></div>
+      <div class="acao-topo"><div><b>Ação ${i + 1}</b><div class="autoria" data-autoria="${i}">${htmlAutoria(a)}</div></div><button type="button" class="remover" data-remover="${i}" aria-label="Remover ação ${i + 1}">×</button></div>
       <div class="acao-g">${CAMPOS_5W2H.map((c) => `<label class="${c.larga ? 'larga' : ''}"><span class="rot-c">${c.t} <span>· ${c.d}</span></span>${
         c.tipo === 'prazo' ? `<select class="inp" data-acao-i="${i}" data-k="prazo">${PRAZOS.map((p) => `<option ${a.prazo === p ? 'selected' : ''}>${p}</option>`).join('')}</select>`
         : c.tipo === 'custo' ? `<select class="inp" data-acao-i="${i}" data-k="quanto">${CUSTOS.map((p) => `<option ${(a.quanto || CUSTOS[0]) === p ? 'selected' : ''}>${p}</option>`).join('')}</select>`
@@ -699,13 +724,13 @@ function verificacoes() {
   const h = (e, s) => `#/r/${encodeURIComponent(diag.id)}/${e}${s !== undefined ? '/' + s : ''}`;
   const semEv = R.praticas.filter((p) => p.semEvidencia);
   const semImp = R.praticas.filter((p) => p.ehLacuna && p.impacto === null);
-  const iaPend = diag.plano.acoes.filter((a) => a.ia && !a.revisada).length;
+  const iaPend = diag.plano.acoes.filter((a) => autorDe(a) && !(a.pessoas || []).length).length;
   return [
     [R.cobertura >= 80, `Cobertura de ${R.cobertura}% (mínimo 80%)`, R.cobertura >= 80 ? '' : h('visita')],
     [!!diag.autoavaliacao, diag.autoavaliacao ? 'Autoavaliação do dono recebida' : 'Autoavaliação do dono ainda não chegou', diag.autoavaliacao ? '' : h('ficha')],
     [semImp.length === 0, semImp.length ? `${semImp.length} lacuna(s) sem peso marcado` : 'Todas as lacunas com peso', semImp.length ? h('resultados') : ''],
     [diag.plano.acoes.length > 0, diag.plano.acoes.length ? `${diag.plano.acoes.length} ação(ões) no plano` : 'Nenhuma ação no plano', diag.plano.acoes.length ? '' : h('relatorio', 'plano')],
-    [iaPend === 0, iaPend ? `${iaPend} ação(ões) da IA ainda não revisada(s)` : 'Ações da IA revisadas', iaPend ? h('relatorio', 'plano') : ''],
+    [iaPend === 0, iaPend ? `${iaPend} ação(ões) da IA ou do método ainda sem edição da equipe` : 'Todas as ações passaram pela equipe', iaPend ? h('relatorio', 'plano') : ''],
     [semEv.length === 0, semEv.length ? `${semEv.length} prática(s) sem evidência marcada` : 'Todas as notas com evidência', semEv.length ? h('visita', CFG.praticas.findIndex((p) => p.id === semEv[0].id)) : ''],
     [!!String(diag.recado || '').trim(), diag.recado ? 'Recado escrito' : 'Recado ainda vazio', diag.recado ? '' : h('relatorio', 'recado')]
   ];
@@ -847,10 +872,10 @@ async function gerarMinuta() {
       let det = ''; try { det = (await error.context?.json?.())?.erro || ''; } catch { /* sem corpo */ }
       throw new Error(det || error.message);
     }
-    const novas = (data?.acoes || []).filter((a) => a && a.oque).map((a) => acaoVazia({ oque: String(a.oque), porque: String(a.porque || ''), onde: String(a.onde || ''), quem: String(a.quem || ''), prazo: PRAZOS.includes(a.prazo) ? a.prazo : PRAZOS[0], como: String(a.como || ''), quanto: CUSTOS.includes(a.quanto) ? a.quanto : CUSTOS[0], medir: String(a.medir || ''), pratica: a.pratica || '', ia: true, revisada: false }));
+    const novas = (data?.acoes || []).filter((a) => a && a.oque).map((a) => acaoVazia({ oque: String(a.oque), porque: String(a.porque || ''), onde: String(a.onde || ''), quem: String(a.quem || ''), prazo: PRAZOS.includes(a.prazo) ? a.prazo : PRAZOS[0], como: String(a.como || ''), quanto: CUSTOS.includes(a.quanto) ? a.quanto : CUSTOS[0], medir: String(a.medir || ''), pratica: a.pratica || '', ia: true, autor: 'ia' }));
     if (!novas.length) throw new Error('a IA não devolveu ações');
     diag.plano.acoes = [...diag.plano.acoes.filter((a) => !a.ia), ...novas];
-    alterado(); render(); msgIA(`Pronto: ${novas.length} ações escritas. Revise cada uma e clique na etiqueta “IA · revisar” quando estiver ok.`);
+    alterado(); render(); msgIA(`Pronto: ${novas.length} ações escritas. Revise e ajuste cada uma: ao editar, sua bolinha aparece na ação.`);
   } catch (e) {
     msgIA(`Não consegui usar a IA agora (${esc(e.message)}). <button class="link" data-acao="referencia">Usar as ações de referência do método</button>`, true);
     if (btn) { btn.disabled = false; btn.textContent = 'Gerar minuta'; }
@@ -858,7 +883,7 @@ async function gerarMinuta() {
 }
 
 function acoesReferencia() {
-  const novas = lacunasPlano().slice(0, 3).map((p) => acaoVazia({ oque: PRAT[p.id].acaoSugerida, porque: `Melhorar "${p.nome}" (hoje com nota ${p.nota} de 3).`, pratica: p.id }));
+  const novas = lacunasPlano().slice(0, 3).map((p) => acaoVazia({ oque: PRAT[p.id].acaoSugerida, porque: `Melhorar "${p.nome}" (hoje com nota ${p.nota} de 3).`, pratica: p.id, autor: 'metodo' }));
   diag.plano.acoes = [...diag.plano.acoes, ...novas]; alterado(); render();
 }
 
@@ -932,7 +957,7 @@ function ligarEventos() {
     if (a === 'csv') return exportarCSV();
     if (a === 'copiarGeral') { try { await navigator.clipboard.writeText(linkGeral()); toast('Link copiado'); } catch { prompt('Copie o link:', linkGeral()); } return; }
     if (a === 'json') { localStorage.setItem('prodlab_ultima_copia', new Date().toISOString()); setTimeout(render, 300); } if (a === 'json') return baixar('prodlab_copia_' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(locais(), null, 2), 'application/json');
-    if (a === 'addAcao') { diag.plano.acoes.push(acaoVazia()); alterado(); render(); $$('.acao-c textarea[data-k="oque"]').pop()?.focus(); return; }
+    if (a === 'addAcao') { const n = acaoVazia(); marcarPessoa(n); diag.plano.acoes.push(n); alterado(); render(); $$('.acao-c textarea[data-k="oque"]').pop()?.focus(); return; }
     if (a === 'ia') return gerarMinuta();
     if (a === 'referencia') return acoesReferencia();
     if (a === 'pdf') return baixarPDF();
@@ -1020,7 +1045,10 @@ function onEdicao(e) {
   if (el.dataset.proj && e.type === 'change') { diag.plano.projetos = $$('[data-proj]:checked').map((c) => c.dataset.proj); alterado(); return; }
   if (el.dataset.acaoI !== undefined && (e.type === 'input' || el.tagName === 'SELECT')) {
     const x = diag.plano.acoes[Number(el.dataset.acaoI)]; if (!x) return;
-    x[el.dataset.k] = el.value; alterado(); return;
+    x[el.dataset.k] = el.value;
+    marcarPessoa(x);
+    const lin = $(`[data-autoria="${el.dataset.acaoI}"]`); if (lin) lin.innerHTML = htmlAutoria(x);
+    alterado(); return;
   }
   if (el.matches('[data-recado]') && e.type === 'input') {
     diag.recado = el.value.slice(0, 600); alterado();
