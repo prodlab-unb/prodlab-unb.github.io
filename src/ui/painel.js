@@ -88,9 +88,10 @@ const quandoTxt = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.t
 function htmlAutoria(a) {
   const o = autorDe(a);
   const origem = o === 'ia' ? '<span class="orig"><span aria-hidden="true">✦</span> Escrita pela IA</span>' : o === 'metodo' ? '<span class="orig"><span aria-hidden="true">◇</span> Escrita pelo método</span>' : '';
-  const bolas = (a.pessoas || []).map((p) => {
+  const lista = a.pessoas || [];
+  const bolas = lista.map((p, k) => {
     const tip = `<b>${esc(p.nome)}</b>${p.email ? '<br>' + esc(p.email) : ''}${p.quando ? '<br>última alteração em ' + esc(quandoTxt(p.quando)) : ''}`;
-    return `<span class="av-p" tabindex="0" data-tip="${esc(tip)}" aria-label="${esc(p.nome)}${p.email ? ', ' + esc(p.email) : ''}">${esc((p.nome || '?')[0].toUpperCase())}</span>`;
+    return `<span class="av-p" style="z-index:${lista.length - k}" tabindex="0" data-tip="${esc(tip)}" aria-label="${esc(p.nome)}${p.email ? ', ' + esc(p.email) : ''}">${esc((p.nome || '?')[0].toUpperCase())}</span>`;
   }).join('');
   return origem + (bolas ? `<span class="bolas">${bolas}</span>` : '');
 }
