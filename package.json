@@ -6,9 +6,15 @@
   "description": "Diagnóstico de gestão de restaurantes (MM-Rest / IDM-Rest / ROAD-Rest) — ProdLab/UnB",
   "scripts": {
     "dev": "vite --open /intern/painel.html",
-    "test": "node tests/engine.test.mjs"
+    "test": "node tests/engine.test.mjs && node tests/funcao-ia.test.mjs",
+    "test:e2e": "python3 tests/painel.e2e.py"
   },
   "devDependencies": {
+    "@supabase/supabase-js": "2.120.0",
+    "axe-core": "^4.14.1",
+    "esbuild": "0.28.2",
+    "html2pdf.js": "0.10.1",
+    "qrcode-generator": "1.4.4",
     "vite": "^5.3.4"
   }
 }

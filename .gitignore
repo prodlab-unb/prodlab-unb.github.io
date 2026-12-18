@@ -12,3 +12,6 @@ geminiConfig.js
 # Sistema
 .DS_Store
 Thumbs.db
+
+# Saída dos testes (prints)
+tests/saida/

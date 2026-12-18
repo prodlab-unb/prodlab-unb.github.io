@@ -74,6 +74,18 @@ npm test
 
 O `npm run dev` abre o painel em `http://localhost:5173/intern/painel.html`. Para usar o banco localmente, copie `public/configExample.js` para `config.js` na raiz e preencha a URL e a chave anon do Supabase (esse arquivo não vai para o GitHub).
 
+## Testes
+
+A cada envio para a branch `main`, o GitHub roda os testes antes de publicar. Se algum falhar, o site não é atualizado.
+
+| Teste | O que confere | Comando |
+|---|---|---|
+| Motor de cálculo | 756 verificações contra a planilha original do método | `npm test` |
+| Função da IA | Quem não é da equipe é barrado, fontes inventadas são descartadas, dados privados não vão para a IA | `npm test` |
+| Painel, ponta a ponta | Um robô usa o painel como uma pessoa (login, ficha, visita, resultados, plano, PDF e celular) e verifica a acessibilidade de cada tela. Supabase e Gemini são simulados | `npm run test:e2e` |
+
+Para rodar o teste do painel no computador: `pip install playwright` e `python -m playwright install chromium`. Os prints ficam em `tests/saida/`.
+
 ## Publicar
 
 O site é publicado no GitHub Pages a cada envio para a `main` (`.github/workflows/publicar.yml`). Configuração feita uma vez:

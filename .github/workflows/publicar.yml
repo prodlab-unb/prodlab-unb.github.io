@@ -1,4 +1,4 @@
-# Publica o site no GitHub Pages a cada push na branch main.
+# Testa e publica o site no GitHub Pages a cada push na branch main.
 # Precisa de dois "secrets" no repositório (Settings → Secrets and variables → Actions):
 #   SUPABASE_URL e SUPABASE_ANON_KEY
 # A chave do Gemini NÃO é publicada: a IA roda na Edge Function do Supabase (supabase/functions/gerar-minuta).
@@ -19,13 +19,41 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  montar:
+  # 1) Testes: se algum falhar, o site NÃO é publicado.
+  testar:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Instalar dependências de teste
+        run: npm ci
+      - name: Testes unitários (motor de cálculo e função da IA)
+        run: npm test
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Instalar o navegador de teste
+        run: |
+          pip install playwright==1.63.0
+          python -m playwright install --with-deps chromium
+      - name: Testes ponta a ponta do painel (inclui acessibilidade)
+        run: python tests/painel.e2e.py
+      - name: Guardar os prints dos testes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prints-dos-testes
+          path: tests/saida
+          retention-days: 7
 
-      - name: Testar o motor de cálculo
-        run: node tests/engine.test.mjs
+  # 2) Monta e publica, só depois dos testes passarem.
+  montar:
+    needs: testar
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
 
       - name: Montar a pasta do site
         env:
