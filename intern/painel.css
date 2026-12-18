@@ -456,3 +456,21 @@ h2.perg{font-size:1.35rem}
 .av-p{width:24px;height:24px;border-radius:50%;background:var(--azul);color:#fff;display:inline-grid;place-items:center;font-size:.72rem;font-weight:700;cursor:default;border:2px solid #fff;box-sizing:border-box;position:relative}
 .av-p:hover,.av-p:focus-visible{z-index:20!important}
 .av-p:focus-visible{outline:2px solid var(--azul);outline-offset:2px}
+
+/* Visita: Conhecer o negócio e Para fechar */
+.prog-v{display:flex;align-items:center;gap:.8rem;flex-wrap:wrap;margin:.5rem 0 .9rem}
+.grupo-v{display:flex;align-items:center;gap:.5rem}
+.rot-v{font-size:.8rem;font-weight:700;color:#4A5A78}.rot-v.on{color:var(--azul)}
+.sep-v{color:#C9D3E6}
+.pontos.segs{gap:4px}
+.pontos .seg{width:24px;height:9px;border-radius:5px;background:var(--linha);border:0;padding:0}
+.pontos .seg.f{background:var(--azul-m)}.pontos .seg.a{background:var(--navy);box-shadow:none}
+.pf-campo{display:block;margin:0 0 1rem}
+.pf-rot{display:block;font-size:.9rem;font-weight:700;margin-bottom:.45rem}
+.pf-rot small{font-weight:400;color:#4A5A78}
+.chips{display:flex;flex-wrap:wrap;gap:.45rem}
+.chip-op{border:1.5px solid var(--borda);border-radius:999px;padding:.45rem .9rem;font:inherit;font-size:.9rem;font-weight:500;background:#fff;color:var(--txt);cursor:pointer;min-height:40px}
+.chip-op:hover{border-color:var(--azul-m)}
+.chip-op.on{background:var(--azul);border-color:var(--azul);color:#fff}
+.chip-op:focus-visible{outline:3px solid #F2B705;outline-offset:2px}
+@media (max-width:760px){.sep-v{display:none}.prog-v{gap:.5rem}}

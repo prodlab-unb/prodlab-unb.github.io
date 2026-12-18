@@ -527,16 +527,17 @@ function telaFicha() {
         <label class="btn cont peq">${f.foto ? 'Trocar foto' : 'Adicionar foto'}<input type="file" accept="image/*" data-foto hidden></label></div>
     </section>
   </div>
-  <section class="card" aria-labelledby="hAuto"><h2 id="hAuto">Autoavaliação do dono</h2>
+  <section class="card" aria-labelledby="hAuto"><h2 id="hAuto">Autoavaliação</h2>
     <div class="auto"><div class="qr" id="qr" role="img" aria-label="QR code do questionário deste restaurante"></div>
-      <div><p><b>Questionário que o dono responde sobre a gestão do restaurante.</b></p>
+      <div><p><b>Questionário que o restaurante responde sobre a própria gestão.</b></p>
         <ol><li>Ao marcar a visita, envie o link pelo WhatsApp.</li><li>Se ele ainda não respondeu, mostre o QR antes da entrevista.</li></ol>
-        <div><span class="dot ${sc}" aria-hidden="true"></span>${sa}${sa === 'Recebida' ? quando : ''}</div></div>
+        <div><span class="dot ${sc}" aria-hidden="true"></span>${sa}${sa === 'Recebida' ? quando : ''}</div>
+        <div class="pf-campo" style="margin-top:.7rem"><span class="pf-rot" id="rotQuem">Quem respondeu</span>${chipsHTML('ficha', 'quemRespondeu', ['Dono', 'Sócio', 'Gerente', 'RH', 'Outro'], false, 'rotQuem')}</div></div>
       <div class="bts"><a class="btn zap" href="${esc(linkZap())}" target="_blank" rel="noopener" data-acao="enviouLink"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 21 3l-8.5 18-2.2-7.3L3 11.5Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>Enviar pelo WhatsApp</a>
         <button class="btn cont" data-acao="copiarLink">Copiar link</button></div>
     </div>
   </section>
-  <div class="rodape-acao"><a class="btn" href="#/r/${encodeURIComponent(diag.id)}/visita">Começar a visita ›</a></div>`;
+  <div class="rodape-acao"><a class="btn" href="#/r/${encodeURIComponent(diag.id)}/visita${visitaIniciada() ? '' : '/n1'}">${visitaIniciada() ? 'Continuar a visita ›' : 'Começar a visita ›'}</a></div>`;
 }
 
 function desenharQR(sel = '#qr', link) {
@@ -561,13 +562,83 @@ function reduzirFoto(arq) {
 }
 
 // ---------------- Visita ----------------
-function iVisita(r) { const i = Number(r.sub); return Number.isInteger(i) && i >= 0 && i < 24 ? i : (diag.ultimaPergunta ?? 0); }
+function iVisita(r) { const i = Number(r.sub); return r.sub !== undefined && r.sub !== '' && Number.isInteger(i) && i >= 0 && i < 24 ? i : (diag.ultimaPergunta ?? 0); }
+
+// "Conhecer o negócio" (antes das práticas) e "Para fechar" (depois): perguntas de contexto, sem nota.
+const PERFIL_TELAS = [
+  { id: 'n1', tit: 'Me conta um pouco do restaurante', dica: 'Comece por aqui: é uma conversa leve que quebra o gelo.', campos: [
+    ['tipo', 'Tipo de negócio', ['Restaurante', 'Lanchonete', 'Padaria', 'Pizzaria', 'Trailer', 'Outro'], false],
+    ['idade', 'Funciona há', ['menos de 1 ano', '1 a 3 anos', '3 a 5 anos', '5 a 10 anos', 'mais de 10 anos'], false],
+    ['funcionarios', 'Quantos funcionários', ['até 5', '6 a 15', '16 a 30', '31 a 60', 'mais de 60'], false],
+    ['lugares', 'Lugares no salão', 'numero'] ] },
+  { id: 'n2', tit: 'Quem é o público e por que aqui?', dica: 'Ajuda a entender o posicionamento antes das práticas de direção e cardápio.', campos: [
+    ['publico', 'Público principal', ['Famílias', 'Almoço de quem trabalha', 'Casais', 'Jovens', 'Delivery', 'Turistas', 'Outro'], true],
+    ['porque', 'Por que abriu aqui?', 'texto'] ] },
+  { id: 'n3', tit: 'Ferramentas, números e apoio', dica: 'Se citarem um sistema ou planilha, peça para ver: vira evidência nas práticas.', campos: [
+    ['ferramentas', 'Ferramentas que usa', ['Caderno', 'Planilha', 'Sistema de caixa', 'iFood', '99Food', 'WhatsApp', 'Outro'], true],
+    ['numeros', 'Números que acompanha', ['Faturamento', 'Ticket médio', 'Custo dos pratos', 'Perdas', 'Avaliações online', 'Rotatividade', 'Nenhum'], true],
+    ['apoio', 'Apoio de fora', ['Contador', 'Consultoria', 'Jurídico', 'Nutricionista', 'Nenhum'], true],
+    ['maiorCusto', 'Maior custo, fora pessoal e insumos', ['Aluguel', 'Energia', 'Gás', 'Impostos', 'Embalagens', 'Outro'], false] ] },
+];
+const ABERTAS = [['desafio', 'Qual é o maior desafio do restaurante hoje?'], ['funcionaBem', 'O que funciona bem e vocês não querem perder?'], ['maisTrabalho', 'O que dá mais trabalho no dia a dia?']];
+const perfilOk = (t) => t.campos.every(([k, , op]) => { const v = diag.perfil?.[k]; return op === 'numero' ? true : Array.isArray(v) ? v.length > 0 : !!String(v || '').trim(); });
+const visitaIniciada = () => !!(diag.perfil && Object.keys(diag.perfil).length) || CFG.praticas.some((p) => temNota(diag.respostas[p.id]));
+function chipsHTML(onde, k, opcoes, multi, rotId) {
+  const alvo = onde === 'ficha' ? diag.ficha : (diag.perfil || {});
+  const v = alvo[k]; const sel = (o) => (multi ? (Array.isArray(v) && v.includes(o)) : v === o);
+  return `<div class="chips" role="group" aria-labelledby="${rotId}">${opcoes.map((o) => `<button type="button" class="chip-op${sel(o) ? ' on' : ''}" data-pf="${k}" data-onde="${onde}" data-v="${esc(o)}" ${multi ? 'data-multi="1"' : ''} aria-pressed="${sel(o)}">${esc(o)}</button>`).join('')}</div>`;
+}
+function progVisita(atual) {
+  const id = encodeURIComponent(diag.id);
+  const pf = PERFIL_TELAS.map((t) => `<button class="seg${atual === t.id ? ' a' : perfilOk(t) ? ' f' : ''}" data-iv="${t.id}" aria-label="Conhecer o negócio: ${esc(t.tit)}${perfilOk(t) ? ' (respondida)' : ''}" ${atual === t.id ? 'aria-current="step"' : ''}></button>`).join('');
+  const fimOk = ABERTAS.some(([k]) => String(diag.abertas?.[k] || '').trim());
+  return `<div class="prog-v">
+    <div class="grupo-v"><span class="rot-v${String(atual).startsWith('n') ? ' on' : ''}">Conhecer o negócio</span><div class="pontos segs" role="group" aria-label="Conhecer o negócio">${pf}</div></div>
+    <span class="sep-v" aria-hidden="true">|</span>
+    <div class="grupo-v"><span class="rot-v${typeof atual === 'number' ? ' on' : ''}">Práticas</span><div class="pontos" id="pontosPrat" role="group" aria-label="Ir para a pergunta">${pontosVisita(typeof atual === 'number' ? atual : -1)}</div></div>
+    <span class="sep-v" aria-hidden="true">|</span>
+    <div class="grupo-v"><span class="rot-v${atual === 'fim' ? ' on' : ''}">Para fechar</span><div class="pontos segs"><button class="seg${atual === 'fim' ? ' a' : fimOk ? ' f' : ''}" data-iv="fim" aria-label="Para fechar: perguntas abertas" ${atual === 'fim' ? 'aria-current="step"' : ''}></button></div></div>
+  </div>`;
+}
+function telaPerfil(t, k) {
+  const id = encodeURIComponent(diag.id);
+  const campo = ([c, rot, op, multi]) => {
+    const rid = 'rot-' + c;
+    if (op === 'numero') return `<label class="pf-campo"><span class="pf-rot">${rot} <small>(opcional)</small></span><input class="inp" type="number" min="0" inputmode="numeric" data-pft="${c}" value="${esc(diag.perfil?.[c] ?? '')}" style="max-width:160px"></label>`;
+    if (op === 'texto') return `<label class="pf-campo"><span class="pf-rot">${rot} <small>(uma frase)</small></span><input class="inp" data-pft="${c}" value="${esc(diag.perfil?.[c] ?? '')}" maxlength="200"></label>`;
+    return `<div class="pf-campo"><span class="pf-rot" id="${rid}">${rot}${multi ? ' <small>(pode marcar mais de um)</small>' : ''}</span>${chipsHTML('perfil', c, op, multi, rid)}</div>`;
+  };
+  return `<h1>Visita</h1>${progVisita(t.id)}
+  <section class="card">
+    <div class="cod">Conhecer o negócio · ${k + 1} de 3</div>
+    <h2 class="perg" style="text-transform:none;letter-spacing:0;display:block">${esc(t.tit)}</h2>
+    <div class="obs"><b>Dica:</b> ${esc(t.dica)}</div>
+    ${t.campos.map(campo).join('')}
+  </section>
+  <div class="navv">${k > 0 ? `<a class="btn cont" href="#/r/${id}/visita/${PERFIL_TELAS[k - 1].id}">‹ Anterior</a>` : `<a class="btn cont" href="#/r/${id}/ficha">‹ Ficha</a>`}
+    <a class="btn" href="#/r/${id}/visita/${k < 2 ? PERFIL_TELAS[k + 1].id : 0}">${k < 2 ? 'Próxima ›' : 'Ir para as práticas ›'}</a></div>`;
+}
+function telaFechamento() {
+  const id = encodeURIComponent(diag.id);
+  return `<h1>Visita</h1>${progVisita('fim')}
+  <section class="card">
+    <div class="cod">Para fechar</div>
+    <h2 class="perg" style="text-transform:none;letter-spacing:0;display:block">Três perguntas abertas</h2>
+    <div class="obs"><b>Dica:</b> anote com as palavras da pessoa. Essas respostas ajudam a escrever o plano de ação.</div>
+    ${ABERTAS.map(([k, q]) => `<label class="pf-campo"><span class="pf-rot">${esc(q)}</span><textarea class="inp" data-ab="${k}" rows="2">${esc(diag.abertas?.[k] || '')}</textarea></label>`).join('')}
+  </section>
+  <div class="navv"><a class="btn cont" href="#/r/${id}/visita/23">‹ Anterior</a><a class="btn" href="#/r/${id}/resultados">Ver resultados ›</a></div>`;
+}
 
 function pontosVisita(i) {
   return CFG.praticas.map((p, k) => `<button class="${k === i ? 'a' : temNota(diag.respostas[p.id]) ? 'f' : ''}" data-iv="${k}" aria-label="Pergunta ${k + 1}: ${esc(p.nome)}${temNota(diag.respostas[p.id]) ? ' (respondida)' : ''}" ${k === i ? 'aria-current="step"' : ''}></button>`).join('');
 }
 
 function telaVisita(r) {
+  const kPf = PERFIL_TELAS.findIndex((t) => t.id === r.sub);
+  if (kPf >= 0) return telaPerfil(PERFIL_TELAS[kPf], kPf);
+  if (r.sub === 'fim') return telaFechamento();
+  if ((r.sub === undefined || r.sub === '') && !visitaIniciada()) return telaPerfil(PERFIL_TELAS[0], 0);
   const i = iVisita(r); diag.ultimaPergunta = i;
   const p = CFG.praticas[i]; const x = diag.respostas[p.id] || {};
   const dono = diag.autoavaliacao?.notas?.[p.id];
@@ -575,20 +646,20 @@ function telaVisita(r) {
   const ev = x.evidencias || [];
   const ultimo = i === 23;
   return `<h1>Visita</h1>
-  <div class="prog"><div class="pontos" role="group" aria-label="Ir para a pergunta">${pontosVisita(i)}</div><span class="sub"><b>Pergunta ${i + 1} de 24</b> · ${DIM[p.dimensao].simples}</span></div>
+  ${progVisita(i)}<div class="sub" style="margin:-.4rem 0 .8rem"><b>Pergunta ${i + 1} de 24</b> · ${DIM[p.dimensao].simples}</div>
   <section class="card">
     <div class="cod">${p.id} · ${esc(p.nome)}</div>
     <h2 class="perg" id="pergTit" style="text-transform:none;letter-spacing:0;display:block">${esc(p.pergunta)}</h2>
     <div class="obs"><b>O que observar:</b> ${esc(p.oQueProcurar)}</div>
     <div role="radiogroup" aria-labelledby="pergTit">
-    ${['0', '1', '2', '3', 'N/A'].map((k) => { const doDono = dono !== undefined && String(dono) === k; return `<label class="op${doDono ? ' do-dono' : ''}"><input type="radio" name="nota" value="${k}" data-nota="${p.id}" ${notaAtual === k ? 'checked' : ''}><span class="rad" aria-hidden="true"></span><span class="niv">${k}</span><span>${esc(p.rubricas[k])}</span>${doDono ? '<span class="dono"><span>Resposta do dono</span></span>' : ''}</label>`; }).join('')}
+    ${['0', '1', '2', '3', 'N/A'].map((k) => { const doDono = dono !== undefined && String(dono) === k; return `<label class="op${doDono ? ' do-dono' : ''}"><input type="radio" name="nota" value="${k}" data-nota="${p.id}" ${notaAtual === k ? 'checked' : ''}><span class="rad" aria-hidden="true"></span><span class="niv">${k}</span><span>${esc(p.rubricas[k])}</span>${doDono ? '<span class="dono"><span>Autoavaliação</span></span>' : ''}</label>`; }).join('')}
     </div>
     <fieldset style="border:0;padding:0;margin:1rem 0 0"><legend style="font-weight:700;margin-bottom:.4rem">Como você confirmou? <span style="font-weight:400">(marque todas que valem)</span></legend>
       <div class="conf">${EVID.map(([k, t]) => `<label class="chk"><input type="checkbox" value="${k}" data-ev="${p.id}" ${ev.includes(k) ? 'checked' : ''}><span class="box" aria-hidden="true"></span>${t}</label>`).join('')}</div></fieldset>
     <label class="campo" style="margin:0"><span>O que você encontrou?</span><textarea class="inp" data-obs="${p.id}">${esc(x.observacao || '')}</textarea></label>
   </section>
-  <div class="navv">${i > 0 ? `<a class="btn cont" href="#/r/${encodeURIComponent(diag.id)}/visita/${i - 1}">‹ Anterior</a>` : '<span class="btn cont" aria-disabled="true" style="opacity:.4">‹ Anterior</span>'}
-    ${ultimo ? `<a class="btn" href="#/r/${encodeURIComponent(diag.id)}/resultados">Ver resultados ›</a>` : `<a class="btn" href="#/r/${encodeURIComponent(diag.id)}/visita/${i + 1}">Próxima ›</a>`}</div>`;
+  <div class="navv"><a class="btn cont" href="#/r/${encodeURIComponent(diag.id)}/visita/${i > 0 ? i - 1 : 'n3'}">‹ Anterior</a>
+    ${ultimo ? `<a class="btn" href="#/r/${encodeURIComponent(diag.id)}/visita/fim">Para fechar ›</a>` : `<a class="btn" href="#/r/${encodeURIComponent(diag.id)}/visita/${i + 1}">Próxima ›</a>`}</div>`;
 }
 
 // ---------------- Resultados ----------------
@@ -728,7 +799,7 @@ function verificacoes() {
   const iaPend = diag.plano.acoes.filter((a) => autorDe(a) && !(a.pessoas || []).length).length;
   return [
     [R.cobertura >= 80, `Cobertura de ${R.cobertura}% (mínimo 80%)`, R.cobertura >= 80 ? '' : h('visita')],
-    [!!diag.autoavaliacao, diag.autoavaliacao ? 'Autoavaliação do dono recebida' : 'Autoavaliação do dono ainda não chegou', diag.autoavaliacao ? '' : h('ficha')],
+    [!!diag.autoavaliacao, diag.autoavaliacao ? 'Autoavaliação recebida' : 'Autoavaliação ainda não chegou', diag.autoavaliacao ? '' : h('ficha')],
     [semImp.length === 0, semImp.length ? `${semImp.length} lacuna(s) sem peso marcado` : 'Todas as lacunas com peso', semImp.length ? h('resultados') : ''],
     [diag.plano.acoes.length > 0, diag.plano.acoes.length ? `${diag.plano.acoes.length} ação(ões) no plano` : 'Nenhuma ação no plano', diag.plano.acoes.length ? '' : h('relatorio', 'plano')],
     [iaPend === 0, iaPend ? `${iaPend} ação(ões) da IA ou do método ainda sem edição da equipe` : 'Todas as ações passaram pela equipe', iaPend ? h('relatorio', 'plano') : ''],
@@ -916,13 +987,27 @@ function ligarEventos() {
     if (!alvo.closest('#menuPerfil, #menuMob nav, [data-acao="perfil"], [data-acao="menu"]')) fecharMenus();
     if (alvo.closest('[data-fecha]')) fecharMenus();
     if (alvo.closest('[data-fechar]')) { $('#dlg')?.close(); return; }
-    const t = alvo.closest('[data-acao], [data-ir], [data-filtro], [data-filtro-auto], [data-iv], [data-imp], [data-tab], [data-revisar], [data-remover], [data-inicio]');
+    const t = alvo.closest('[data-acao], [data-ir], [data-filtro], [data-filtro-auto], [data-iv], [data-imp], [data-tab], [data-revisar], [data-remover], [data-inicio], [data-pf]');
     if (!t) return;
     const a = t.dataset.acao;
     if (t.dataset.ir) return ir(t.dataset.ir);
     if (t.dataset.filtro) { st.filtro = t.dataset.filtro; return render(); }
     if (t.dataset.filtroAuto) { st.filtroAuto = t.dataset.filtroAuto; return render(); }
     if (t.dataset.iv !== undefined) return ir(`r/${encodeURIComponent(diag.id)}/visita/${t.dataset.iv}`);
+    if (t.dataset.pf) {
+      const alvoD = t.dataset.onde === 'ficha' ? diag.ficha : (diag.perfil = diag.perfil || {});
+      const k = t.dataset.pf; const v = t.dataset.v;
+      if (t.dataset.multi) {
+        let l = Array.isArray(alvoD[k]) ? alvoD[k].slice() : [];
+        const exclusivo = v === 'Nenhum';
+        l = l.includes(v) ? l.filter((x) => x !== v) : exclusivo ? [v] : [...l.filter((x) => x !== 'Nenhum'), v];
+        alvoD[k] = l;
+      } else alvoD[k] = alvoD[k] === v ? '' : v;
+      alterado();
+      t.closest('.chips').querySelectorAll('[data-pf]').forEach((b) => { const on = t.dataset.multi ? alvoD[k].includes(b.dataset.v) : alvoD[k] === b.dataset.v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+      const pr = $('.prog-v'); if (pr && t.dataset.onde !== 'ficha') { const novo = document.createElement('div'); novo.innerHTML = progVisita(location.hash.split('/').pop()); pr.replaceWith(novo.firstElementChild); }
+      return;
+    }
     if (t.dataset.tab) return ir(`r/${encodeURIComponent(diag.id)}/relatorio/${t.dataset.tab}`);
     if (t.dataset.imp) {
       resp(t.dataset.imp).impacto = Number(t.dataset.v); alterado();
@@ -1012,6 +1097,8 @@ function onEdicao(e) {
   }
   if (el.matches('[data-importar]') && e.type === 'change' && el.files?.[0]) return importar(el.files[0]);
   if (!diag) return;
+  if (el.dataset.pft) { diag.perfil = diag.perfil || {}; diag.perfil[el.dataset.pft] = el.type === 'number' ? (el.value === '' ? '' : Number(el.value)) : el.value; alterado(); return; }
+  if (el.dataset.ab) { diag.abertas = diag.abertas || {}; diag.abertas[el.dataset.ab] = el.value; alterado(); return; }
   if (el.dataset.f) {
     if (e.type === 'change' && el.dataset.f !== 'dataVisita') return;
     diag.ficha[el.dataset.f] = el.value; alterado();
@@ -1038,7 +1125,7 @@ function onEdicao(e) {
     const x = resp(el.dataset.nota); x.nota = el.value === 'N/A' ? 'N/A' : Number(el.value);
     alterado(); recalcular();
     const i = CFG.praticas.findIndex((p) => p.id === el.dataset.nota);
-    const pts = $('.pontos'); if (pts) pts.innerHTML = pontosVisita(i);
+    const pts = $('#pontosPrat'); if (pts) pts.innerHTML = pontosVisita(i);
     return;
   }
   if (el.dataset.ev && e.type === 'change') { resp(el.dataset.ev).evidencias = $$(`[data-ev="${el.dataset.ev}"]:checked`).map((c) => c.value); alterado(); return; }
