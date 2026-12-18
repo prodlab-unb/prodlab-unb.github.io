@@ -77,6 +77,23 @@ function autorDe(a) {
   if (!a.autor && a.pratica && PRAT[a.pratica] && a.oque === PRAT[a.pratica].acaoSugerida) return 'metodo';
   return '';
 }
+function projetoDa(pid) {
+  const dim = String(pid).split('.')[0]; const d = (CFG.dimensoes || []).find((x) => x.id === dim);
+  const pr = d && (CFG.projetos || []).find((x) => x.id === d.projeto);
+  return pr ? { id: pr.id, nome: pr.nome, foco: pr.foco } : null;
+}
+const ROT_FONTE_PERFIL = { tipo: 'tipo de negócio', idade: 'funciona há', funcionarios: 'funcionários', lugares: 'lugares', publico: 'público', ferramentas: 'ferramentas', numeros: 'números que acompanha', apoio: 'apoio de fora', maiorCusto: 'maior custo' };
+const ROT_FONTE_FECHAR = { desafio: 'maior desafio', funcionaBem: 'o que funciona bem', maisTrabalho: 'o que dá mais trabalho' };
+function rotuloFonte(f) {
+  const [tipo, k] = String(f).split(':');
+  if (tipo === 'pratica') { const n = resp(k)?.nota; return `Prática ${k}${typeof n === 'number' && n < 3 ? ` · nota ${n} → ${n + 1}` : ''}`; }
+  if (tipo === 'metodo') return `Ação de referência do método (${k})`;
+  if (tipo === 'anotacao') return `Sua anotação da visita (${k})`;
+  if (tipo === 'projeto') { const pr = (CFG.projetos || []).find((x) => x.id === k); return `Projeto ${k}${pr ? ' · ' + pr.nome : ''}`; }
+  if (tipo === 'perfil') { const v = diag.perfil?.[k]; const t = Array.isArray(v) ? v.join(', ') : String(v ?? ''); return `Perfil: ${ROT_FONTE_PERFIL[k] || k}${t ? ' (' + (t.length > 40 ? t.slice(0, 40) + '…' : t) + ')' : ''}`; }
+  if (tipo === 'fechar') return `Para fechar: ${ROT_FONTE_FECHAR[k] || k}`;
+  return f;
+}
 function marcarPessoa(a) {
   const eu = euNoPainel(); const agora = new Date().toISOString();
   a.pessoas = Array.isArray(a.pessoas) ? a.pessoas : [];
@@ -656,7 +673,8 @@ function telaVisita(r) {
     </div>
     <fieldset style="border:0;padding:0;margin:1rem 0 0"><legend style="font-weight:700;margin-bottom:.4rem">Como você confirmou? <span style="font-weight:400">(marque todas que valem)</span></legend>
       <div class="conf">${EVID.map(([k, t]) => `<label class="chk"><input type="checkbox" value="${k}" data-ev="${p.id}" ${ev.includes(k) ? 'checked' : ''}><span class="box" aria-hidden="true"></span>${t}</label>`).join('')}</div></fieldset>
-    <label class="campo" style="margin:0"><span>O que você encontrou?</span><textarea class="inp" data-obs="${p.id}">${esc(x.observacao || '')}</textarea></label>
+    <label class="campo" style="margin:0"><span>O que você encontrou?</span><textarea class="inp" data-obs="${p.id}" aria-describedby="dicaObs">${esc(x.observacao || '')}</textarea></label>
+    <p class="dica-obs" id="dicaObs">Evite nomes de pessoas: esta anotação pode ser usada pela IA para escrever o plano.</p>
   </section>
   <div class="navv"><a class="btn cont" href="#/r/${encodeURIComponent(diag.id)}/visita/${i > 0 ? i - 1 : 'n3'}">‹ Anterior</a>
     ${ultimo ? `<a class="btn" href="#/r/${encodeURIComponent(diag.id)}/visita/fim">Para fechar ›</a>` : `<a class="btn" href="#/r/${encodeURIComponent(diag.id)}/visita/${i + 1}">Próxima ›</a>`}</div>`;
@@ -774,7 +792,7 @@ function abaPlano() {
         c.tipo === 'prazo' ? `<select class="inp" data-acao-i="${i}" data-k="prazo">${PRAZOS.map((p) => `<option ${a.prazo === p ? 'selected' : ''}>${p}</option>`).join('')}</select>`
         : c.tipo === 'custo' ? `<select class="inp" data-acao-i="${i}" data-k="quanto">${CUSTOS.map((p) => `<option ${(a.quanto || CUSTOS[0]) === p ? 'selected' : ''}>${p}</option>`).join('')}</select>`
         : c.tipo === 'linha' ? `<input class="inp" data-acao-i="${i}" data-k="${c.k}" value="${esc(a[c.k] || '')}">`
-        : `<textarea class="inp" rows="2" data-acao-i="${i}" data-k="${c.k}">${esc(a[c.k] || '')}</textarea>`}</label>`).join('')}</div></div>`).join('') : '<p class="sub" style="padding:.6rem 0">Nenhuma ação ainda. Gere a minuta com a IA ou adicione à mão.</p>'}
+        : `<textarea class="inp" rows="2" data-acao-i="${i}" data-k="${c.k}">${esc(a[c.k] || '')}</textarea>`}</label>`).join('')}</div>${autorDe(a) === 'ia' && (a.fontes || []).length ? `<div class="fontes-ia"><b>A IA usou:</b>${a.fontes.map((f) => `<span>${esc(rotuloFonte(f))}</span>`).join('')}</div>` : ''}</div>`).join('') : '<p class="sub" style="padding:.6rem 0">Nenhuma ação ainda. Gere a minuta com a IA ou adicione à mão.</p>'}
     <button class="btn cont peq" style="margin-top:.8rem" data-acao="addAcao">+ Adicionar ação</button></section>`;
 }
 
@@ -932,19 +950,23 @@ async function gerarMinuta() {
   const praticas = alvo.map((p) => ({
     id: p.id, nome: p.nome, area: DIM[p.dimensao].simples, nota: p.nota, impacto: p.impacto, critica: p.critica,
     situacaoAtual: PRAT[p.id].rubricas[String(p.nota)], proximoNivel: PRAT[p.id].rubricas[String(Math.min(3, p.nota + 1))],
-    observado: String(p.observacao || '').slice(0, 600), acaoReferencia: PRAT[p.id].acaoSugerida
+    observado: String(p.observacao || '').slice(0, 600), acaoReferencia: PRAT[p.id].acaoSugerida,
+    projeto: projetoDa(p.id)
   }));
+  // Perfil e respostas abertas vão sem nome, endereço, pessoas e sem o "por que abriu aqui".
+  const { porque: _semPorque, ...perfilIA } = diag.perfil || {};
+  const abertasIA = diag.abertas || {};
   try {
     // Manda o token de quem está logado: sem ele, a função recebe só a chave pública e não reconhece a equipe.
     const { data: sess } = await st.supa.auth.getSession();
     const token = sess?.session?.access_token;
     if (!token) throw new Error('faça login de novo no painel');
-    const { data, error } = await st.supa.functions.invoke('bright-handler', { body: { praticas, prazos: PRAZOS, custos: CUSTOS }, headers: { Authorization: `Bearer ${token}` } });
+    const { data, error } = await st.supa.functions.invoke('bright-handler', { body: { praticas, prazos: PRAZOS, custos: CUSTOS, perfil: perfilIA, abertas: abertasIA }, headers: { Authorization: `Bearer ${token}` } });
     if (error) {
       let det = ''; try { det = (await error.context?.json?.())?.erro || ''; } catch { /* sem corpo */ }
       throw new Error(det || error.message);
     }
-    const novas = (data?.acoes || []).filter((a) => a && a.oque).map((a) => acaoVazia({ oque: String(a.oque), porque: String(a.porque || ''), onde: String(a.onde || ''), quem: String(a.quem || ''), prazo: PRAZOS.includes(a.prazo) ? a.prazo : PRAZOS[0], como: String(a.como || ''), quanto: CUSTOS.includes(a.quanto) ? a.quanto : CUSTOS[0], medir: String(a.medir || ''), pratica: a.pratica || '', ia: true, autor: 'ia' }));
+    const novas = (data?.acoes || []).filter((a) => a && a.oque).map((a) => acaoVazia({ oque: String(a.oque), porque: String(a.porque || ''), onde: String(a.onde || ''), quem: String(a.quem || ''), prazo: PRAZOS.includes(a.prazo) ? a.prazo : PRAZOS[0], como: String(a.como || ''), quanto: CUSTOS.includes(a.quanto) ? a.quanto : CUSTOS[0], medir: String(a.medir || ''), pratica: a.pratica || '', ia: true, autor: 'ia', fontes: Array.isArray(a.fontes) ? a.fontes.slice(0, 8) : [] }));
     if (!novas.length) throw new Error('a IA não devolveu ações');
     diag.plano.acoes = [...diag.plano.acoes.filter((a) => !a.ia), ...novas];
     alterado(); render(); msgIA(`Pronto: ${novas.length} ações escritas. Revise e ajuste cada uma: ao editar, sua bolinha aparece na ação.`);

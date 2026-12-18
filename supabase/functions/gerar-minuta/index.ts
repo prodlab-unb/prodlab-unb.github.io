@@ -22,6 +22,7 @@ const json = (corpo: unknown, status = 200) =>
 type Pratica = {
   id: string; nome: string; area: string; nota: number; impacto: number | null; critica: boolean;
   situacaoAtual: string; proximoNivel: string; observado: string; acaoReferencia: string;
+  projeto?: { id: string; nome: string; foco: string };
 };
 
 const corta = (v: unknown, n: number) => String(v ?? '').slice(0, n);
@@ -56,24 +57,48 @@ Deno.serve(async (req) => {
   if (!chave) return json({ erro: 'GEMINI_API_KEY não configurada no Supabase' }, 500);
   const modelo = Deno.env.get('GEMINI_MODEL') || 'gemini-3.5-flash';
 
-  let corpo: { praticas?: Pratica[]; prazos?: string[]; custos?: string[] };
+  let corpo: { praticas?: Pratica[]; prazos?: string[]; custos?: string[]; perfil?: Record<string, unknown>; abertas?: Record<string, unknown> };
   try { corpo = await req.json(); } catch { return json({ erro: 'corpo inválido' }, 400); }
   const praticas = (corpo.praticas ?? []).slice(0, 3);
   const prazos = (corpo.prazos ?? ['Curto prazo', 'Médio prazo', 'Posterior']).slice(0, 5).map((p) => corta(p, 30));
   const custos = (corpo.custos ?? ['Sem custo', 'Custo baixo', 'Custo médio', 'Custo alto']).slice(0, 5).map((p) => corta(p, 30));
   if (!praticas.length) return json({ erro: 'nenhuma prática enviada' }, 400);
 
+  // Contexto do restaurante (sem nome, endereço ou pessoas) e lista de fontes que a IA pode citar.
+  const ROT_PERFIL: Record<string, string> = { tipo: 'tipo de negócio', idade: 'funciona há', funcionarios: 'funcionários', lugares: 'lugares no salão', publico: 'público principal', ferramentas: 'ferramentas que usa', numeros: 'números que acompanha', apoio: 'apoio de fora', maiorCusto: 'maior custo fora pessoal e insumos' };
+  const ROT_FECHAR: Record<string, string> = { desafio: 'maior desafio hoje', funcionaBem: 'o que funciona bem', maisTrabalho: 'o que dá mais trabalho' };
+  const valor = (v: unknown) => Array.isArray(v) ? v.map((x) => corta(x, 40)).slice(0, 8).join(', ') : corta(v, 80);
+  const perfil = Object.entries(ROT_PERFIL).map(([k, r]) => [k, r, valor(corpo.perfil?.[k])]).filter(([, , v]) => v);
+  const fechar = Object.entries(ROT_FECHAR).map(([k, r]) => [k, r, corta(corpo.abertas?.[k], 400).trim()]).filter(([, , v]) => v);
+  const fontesOk = new Set<string>();
+  praticas.forEach((p) => {
+    const id = corta(p.id, 8); fontesOk.add('pratica:' + id); fontesOk.add('metodo:' + id);
+    if (String(p.observado ?? '').trim()) fontesOk.add('anotacao:' + id);
+    if (p.projeto?.id) fontesOk.add('projeto:' + corta(p.projeto.id, 6));
+  });
+  perfil.forEach(([k]) => fontesOk.add('perfil:' + k));
+  fechar.forEach(([k]) => fontesOk.add('fechar:' + k));
+
   const lista = praticas.map((p) => `- [${corta(p.id, 8)}] ${corta(p.nome, 120)} (área: ${corta(p.area, 60)})
   nota atual ${Number(p.nota)} de 3${p.critica ? ' (prática crítica)' : ''}; peso para o restaurante: ${p.impacto ?? 'não informado'} de 3
   como está hoje: ${corta(p.situacaoAtual, 300)}
   próximo nível: ${corta(p.proximoNivel, 300)}
   o que a equipe observou: ${corta(p.observado, 600) || 'sem anotação'}
-  ação de referência do método: ${corta(p.acaoReferencia, 300)}`).join('\n');
+  ação de referência do método: ${corta(p.acaoReferencia, 300)}${p.projeto?.id ? `
+  projeto do método: ${corta(p.projeto.id, 6)} · ${corta(p.projeto.nome, 80)} (${corta(p.projeto.foco, 160)})` : ''}`).join('\n');
+  const blocoPerfil = perfil.length ? perfil.map(([k, r, v]) => `- [perfil:${k}] ${r}: ${v}`).join('\n') : '- sem perfil preenchido';
+  const blocoFechar = fechar.length ? fechar.map(([k, r, v]) => `- [fechar:${k}] ${r}: ${v}`).join('\n') : '- sem respostas';
 
   const prompt = `Você ajuda estudantes de Engenharia da Universidade de Brasília a escrever o plano de ação de um pequeno restaurante, depois de uma visita de diagnóstico.
 
 Lacunas escolhidas pela equipe:
 ${lista}
+
+Perfil do restaurante (informado na visita):
+${blocoPerfil}
+
+O que o restaurante respondeu no fim da visita:
+${blocoFechar}
 
 Escreva de 1 a 2 ações para cada lacuna (no máximo 6 no total), no formato 5W2H. Regras:
 - Português do Brasil, linguagem simples, para o dono do restaurante ler. Sem siglas e sem termos técnicos.
@@ -87,8 +112,12 @@ Escreva de 1 a 2 ações para cada lacuna (no máximo 6 no total), no formato 5W
 - "medir": um jeito simples de saber se deu certo (ex.: "lista usada 4 semanas seguidas").
 - "pratica": o código entre colchetes da lacuna.
 - Use o que a equipe observou. Não invente números nem fatos.
+- Aproveite primeiro o que o restaurante já tem (ferramentas, números que acompanha, apoio de fora) antes de sugerir algo novo.
+- Respeite o porte do restaurante (número de funcionários): nada de soluções grandes para negócios pequenos.
+- Se o maior desafio informado tiver relação com a lacuna, a ação deve ajudar nele.
+- "fontes": lista com as fontes que você realmente usou nessa ação, escolhidas SÓ entre estas: ${[...fontesOk].join(', ')}. Use pratica:CÓDIGO para a nota e as rubricas, metodo:CÓDIGO para a ação de referência, anotacao:CÓDIGO para o que a equipe observou, projeto:CÓDIGO para o projeto do método, perfil:CAMPO e fechar:CAMPO para o contexto do restaurante.
 
-Responda só com JSON no formato {"acoes":[{"pratica":"A3.2","oque":"...","porque":"...","onde":"...","quem":"...","prazo":"Curto prazo","como":"...","quanto":"Sem custo","medir":"..."}]}`;
+Responda só com JSON no formato {"acoes":[{"pratica":"A3.2","oque":"...","porque":"...","onde":"...","quem":"...","prazo":"Curto prazo","como":"...","quanto":"Sem custo","medir":"...","fontes":["pratica:A3.2","anotacao:A3.2"]}]}`;
 
   // 3) Gemini
   let resp: Response;
@@ -122,7 +151,8 @@ Responda só com JSON no formato {"acoes":[{"pratica":"A3.2","oque":"...","porqu
       prazo: prazos.includes(String(x.prazo)) ? String(x.prazo) : prazos[0],
       como: corta(x.como, 500),
       quanto: custos.includes(String(x.quanto)) ? String(x.quanto) : custos[0],
-      medir: corta(x.medir, 200)
+      medir: corta(x.medir, 200),
+      fontes: (Array.isArray(x.fontes) ? x.fontes : []).map((f) => corta(f, 30)).filter((f) => fontesOk.has(f)).filter((f, i, l) => l.indexOf(f) === i).slice(0, 8)
     };
   }).filter((a) => a.oque);
 

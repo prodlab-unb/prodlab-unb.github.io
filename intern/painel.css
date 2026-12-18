@@ -474,3 +474,9 @@ h2.perg{font-size:1.35rem}
 .chip-op.on{background:var(--azul);border-color:var(--azul);color:#fff}
 .chip-op:focus-visible{outline:3px solid #F2B705;outline-offset:2px}
 @media (max-width:760px){.sep-v{display:none}.prog-v{gap:.5rem}}
+
+/* Fontes usadas pela IA (só no painel) e dica da anotação */
+.fontes-ia{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;font-size:.8rem;color:#4A5A78;margin-top:.7rem}
+.fontes-ia b{margin-right:.15rem}
+.fontes-ia span{background:#EEF2F8;color:#1F3B73;border-radius:999px;padding:.15rem .6rem}
+.dica-obs{font-size:.8rem;color:#4A5A78;margin:.35rem 0 0}
